@@ -204,7 +204,8 @@ console.log('11. Partizione dello strato tra le sue prove (audit B2.1–B2.2, de
   check('falda tra due prove dello stesso strato: confine alla falda (3 m)', falda.tratti.find(x => x.zPunto === 6).da, 3, 1e-12);
   const misto = I.indiceIL([st(5, 4, 6), { z: 5.5, categoria: 'ignoto' }, { z: 12, categoria: 'FS', FS: 0.5 }, { z: 13, categoria: 'FS', FS: 0.5 }], 0);
   check('la prova nello strato prevale sul punto senza strato nello stesso tratto', misto.tratti.filter(x => x.da < 6 && x.a > 4).every(x => x.zPunto === 5), true);
-  check('assunzione IL_LIMITE_STRATO cita la decisione del 25/11/2026', una.assunzioni.find(a => a.codice === 'IL_LIMITE_STRATO').descrizione.includes('25/11/2026'), true);
+  const testoStrato = una.assunzioni.find(a => a.codice === 'IL_LIMITE_STRATO').descrizione;
+  check('assunzione IL_LIMITE_STRATO: le due regole attribuite a GeoHub, nessuna data interna', [testoStrato.split('(scelta di GeoHub)').length - 1, /\d{2}\/\d{2}\/\d{4}|decisione/.test(testoStrato)], [2, false]);
   check('con sole prove negli strati, IL_INTERVALLI non cita il passo mediano', /mediano/.test(una.assunzioni.find(a => a.codice === 'IL_INTERVALLI').descrizione), false);
 }
 
