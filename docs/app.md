@@ -41,6 +41,8 @@ Nello scenario si sceglie l'origine della M_w:
 - **proposta dalle zone ZS9**: la M_w prende il valore proposto. Se cambiano le coordinate, la M_w segue la nuova proposta solo se era uguale alla precedente;
 - **inserimento manuale**: il valore resta quello scritto. I progetti salvati con versioni precedenti si aprono così.
 
+Nella scheda «Magnitudo M_w» il pulsante **«Applica Mw»** assegna la proposta allo scenario attivo (origine «proposta dalle zone ZS9»). È disattivato se la proposta non è disponibile. Se la motivazione dello scenario è vuota, non applica il valore e chiede di compilarla nel pannello «Scenario». La motivazione già scritta resta: va controllato che sia riferita al valore applicato. Il controllo vale solo per questo pulsante: «Usa la proposta» e i nuovi scenari ricevono la proposta anche senza motivazione.
+
 In entrambi i casi la M_w resta modificabile. La **motivazione è sempre obbligatoria**, anche quando la M_w coincide con la proposta (scelta di GeoHub): finché manca, stampa ed esportazione CSV sono bloccate (il calcolo resta possibile). La stampa riporta l'avvertenza: datum del file ZS9 non dichiarato, appartenenza alla zona geometrica e indicativa. Avvisi: M_w < 5, fuori dalle condizioni delle Linee guida LQ (riferite alla microzonazione; le NTC 2018 non hanno un criterio sulla magnitudo); M_w < 5,5, fuori dal campo di Cetin et al. (2018).
 
 In «Progetto» un campo raccoglie le segnalazioni del geologo sulle distanze e sull'applicabilità del modello; compare in stampa.
