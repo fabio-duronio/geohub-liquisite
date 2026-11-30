@@ -18,7 +18,8 @@
  * Scenario: { id, nome, colore, provaId, metodo, Mw, amax, zFalda,
  *             strati: [{ id, da, a, gamma, gammaSat, FC|null, descrizione }],   // id stabile, non entra nel calcolo
  *             opzioni: { Vs12, IcSoglia, CFC, FSrif }, note,
- *             magnitudo: { origine: 'zs9'|'manuale', motivazione } }   // vedi app/magnitudo.js
+ *             magnitudo: { origine: 'zs9'|'manuale', motivazione },    // vedi app/magnitudo.js
+ *             amaxMeta?: { origine, statoLimite, TR, ag, SS, ST, metodoRSL, riferimentoRSL, app, appVersione, nota } }   // provenienza di a_max
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -160,6 +161,71 @@
     return scenario;
   }
 
+  // ---------------------------------------------------------------------------
+  // Provenienza di a_max (v1.0.2)
+  // ---------------------------------------------------------------------------
+  // Dato di documentazione: non entra nel calcolo né nella sua firma. La chiave scenario.amaxMeta esiste solo
+  // se l'utente l'ha compilata: i file precedenti restano identici.
+  const ORIGINI_AMAX = Object.freeze(['utente', 'base', 'rsl', 'altro']);
+  const STATI_LIMITE_AMAX = Object.freeze(['SLV', 'SLC', 'altro']);
+  const MAX_TESTO_AMAX = 300;
+  const NOMI_ORIGINI_AMAX = Object.freeze({
+    utente: 'inserita dall\'utente', base: 'pericolosità sismica di base con amplificazione di sito',
+    rsl: 'risposta sismica locale', altro: 'altro'
+  });
+  const NOMI_CAMPI_AMAX = Object.freeze({
+    statoLimite: 'stato limite', TR: 'TR', ag: 'ag/g su suolo A', SS: 'SS', ST: 'ST', metodoRSL: 'metodo di analisi',
+    riferimentoRSL: 'riferimento della RSL', app: 'app di provenienza', appVersione: 'versione dell\'app', nota: 'nota di provenienza'
+  });
+  const NUMERI_AMAX = ['TR', 'ag', 'SS', 'ST'];
+  const TESTI_AMAX = ['metodoRSL', 'riferimentoRSL', 'app', 'appVersione', 'nota'];
+
+  /** Metadati vuoti. L'ordine delle chiavi è anche l'ordine canonico per la firma del rapporto. */
+  function amaxMetaVuoti() {
+    return { origine: null, statoLimite: null, TR: null, ag: null, SS: null, ST: null, metodoRSL: '', riferimentoRSL: '', app: '', appVersione: '', nota: '' };
+  }
+
+  /** Metadati in forma canonica, o null se non è stato compilato nulla. */
+  function amaxMetaCanonici(meta) {
+    if (!meta) return null;
+    const vuoti = amaxMetaVuoti(), out = {};
+    for (const k of Object.keys(vuoti)) out[k] = meta[k] === undefined ? vuoti[k] : meta[k];
+    return Object.keys(vuoti).some(k => out[k] !== vuoti[k]) ? out : null;
+  }
+
+  /**
+   * Provenienza dichiarata di a_max. Non modifica lo scenario: se manca un campo obbligatorio l'origine scelta
+   * resta com'è nei dati, ma quella effettiva è «altro» (provenienza non documentata). Nessun blocco di stampa o CSV.
+   * Restituisce { dichiarata, effettiva, documentata, mancanti: [campo], testo }.
+   */
+  function provenienzaAmax(scenario) {
+    const m = (scenario && scenario.amaxMeta) || amaxMetaVuoti();
+    const dichiarata = ORIGINI_AMAX.includes(m.origine) ? m.origine : null;
+    if (dichiarata === null) return { dichiarata, effettiva: null, documentata: false, mancanti: [], testo: 'origine non indicata' };
+    const compilato = (k) => NUMERI_AMAX.includes(k) ? isNum(m[k]) && m[k] > 0
+      : k === 'statoLimite' ? STATI_LIMITE_AMAX.includes(m[k]) : typeof m[k] === 'string' && m[k].trim() !== '';
+    let richiesti = [];
+    if (dichiarata !== 'altro') {
+      richiesti = ['statoLimite', 'TR', 'ag'].concat(dichiarata === 'rsl' ? ['metodoRSL', 'riferimentoRSL'] : ['SS', 'ST']);
+      // App e versione si richiedono insieme: il valore può non venire da un'app GeoHub.
+      if (compilato('app') || compilato('appVersione')) richiesti.push('app', 'appVersione');
+    }
+    richiesti.push('nota');
+    const mancanti = richiesti.filter(k => !compilato(k));
+    const documentata = dichiarata !== 'altro' && mancanti.length === 0;
+    const effettiva = documentata ? dichiarata : 'altro';
+    const parti = [];
+    if (documentata) {
+      const n = (v) => String(v).replace('.', ',');
+      parti.push(NOMI_ORIGINI_AMAX[dichiarata], 'stato limite ' + m.statoLimite, 'TR ' + n(m.TR) + ' anni', 'ag ' + n(m.ag) + ' g (suolo A)');
+      if (dichiarata === 'rsl') parti.push('metodo: ' + m.metodoRSL.trim(), 'riferimento: ' + m.riferimentoRSL.trim());
+      else parti.push('SS ' + n(m.SS), 'ST ' + n(m.ST));
+      if (compilato('app')) parti.push('app ' + m.app.trim() + ' ' + m.appVersione.trim());
+    } else parti.push('altro – provenienza non documentata');
+    if (compilato('nota')) parti.push('nota: ' + m.nota.trim());
+    return { dichiarata, effettiva, documentata, mancanti, testo: parti.join('; ') };
+  }
+
   /** Copia profonda di dati serializzabili. */
   const copia = (x) => JSON.parse(JSON.stringify(x));
 
@@ -250,13 +316,15 @@
   /**
    * Firma del rapporto (audit 13.a): distinta dalla firma di calcolo, che non cambia con FS di
    * riferimento e Verifica preliminare perché non cambiano i risultati. Comprende la firma di calcolo,
-   * il FS di riferimento, i dati della Verifica preliminare e le versioni dei moduli (motore, indici,
-   * cedimenti, ZS9): se uno di questi cambia, cambia il contenuto stampato.
+   * il FS di riferimento, i dati della Verifica preliminare, la provenienza di a_max (solo se compilata: senza,
+   * la firma resta quella di prima) e le versioni dei moduli (motore, indici, cedimenti, ZS9): se uno di
+   * questi cambia, cambia il contenuto stampato.
    * versioni: { motore, indici, cedimenti, zs9 } (stringhe).
    */
   function firmaRapporto(prova, scenario, versioni) {
     const v = versioni || {};
-    return sha256(JSON.stringify({ c: firmaInput(prova, scenario, v.motore), fsRif: scenario.opzioni ? scenario.opzioni.FSrif : null,
+    const amaxMeta = amaxMetaCanonici(scenario.amaxMeta);
+    return sha256(JSON.stringify({ ...(amaxMeta ? { amaxMeta } : {}), c: firmaInput(prova, scenario, v.motore), fsRif: scenario.opzioni ? scenario.opzioni.FSrif : null,
       esclusione: scenario.esclusione || null, v: { motore: v.motore || null, indici: v.indici || null, cedimenti: v.cedimenti || null, zs9: v.zs9 || null } }));
   }
 
@@ -474,9 +542,29 @@
           magnitudo.motivazione = testo(m.motivazione, cm + '.motivazione', false);
         }
       }
+      // Provenienza di a_max: la chiave si scrive solo se presente nel file.
+      let amaxMeta = null;
+      if (s.amaxMeta !== undefined && s.amaxMeta !== null) {
+        const a = s.amaxMeta, ca = c + '.amaxMeta';
+        if (!isOggetto(a)) err(ca, 'deve essere un oggetto');
+        else {
+          amaxMeta = amaxMetaVuoti();
+          for (const [k, ammessi] of [['origine', ORIGINI_AMAX], ['statoLimite', STATI_LIMITE_AMAX]]) {
+            if (a[k] === undefined || a[k] === null) continue;
+            if (!ammessi.includes(a[k])) err(ca + '.' + k, 'valore non ammesso: ' + descrivi(a[k]) + ' (ammessi ' + ammessi.join(', ') + ')');
+            else amaxMeta[k] = a[k];
+          }
+          for (const k of NUMERI_AMAX) amaxMeta[k] = numONull(a[k], ca + '.' + k);
+          for (const k of TESTI_AMAX) {
+            const t = testo(a[k], ca + '.' + k, false);
+            if (t.length > MAX_TESTO_AMAX) err(ca + '.' + k, 'testo oltre ' + MAX_TESTO_AMAX + ' caratteri');
+            else amaxMeta[k] = t;
+          }
+        }
+      }
       out.scenari.push(allineaStrati({ id: sid, nome, colore, provaId: s.provaId, metodo: s.metodo,
         Mw: numONull(s.Mw, c + '.Mw'), amax: numONull(s.amax, c + '.amax'), zFalda: numONull(s.zFalda, c + '.zFalda'),
-        strati, opzioni, note: testo(s.note, c + '.note', false), esclusione, magnitudo }));
+        strati, opzioni, note: testo(s.note, c + '.note', false), esclusione, magnitudo, ...(amaxMeta ? { amaxMeta } : {}) }));
     });
 
     if (errori.length) return { ok: false, errori, avvisi };
@@ -513,6 +601,7 @@
   return {
     VERSIONE_APP, FORMATO, VERSIONE_FORMATO, FS_RIFERIMENTO, TIPI_PROVA, METODI_PER_TIPO, NOMI_METODI, UNITA, ETICHETTE_COLONNE, COLORI_SCENARI,
     nuovoId, nuovaProva, nuovoScenario, allineaStrati, esclusioneVuota, magnitudoVuota, ORIGINI_MW, nuovoProgetto, duplicaScenario, copia,
+    ORIGINI_AMAX, STATI_LIMITE_AMAX, MAX_TESTO_AMAX, NOMI_ORIGINI_AMAX, NOMI_CAMPI_AMAX, amaxMetaVuoti, provenienzaAmax,
     datiInterni, firmaInput, firmaRapporto, firmaBreve, sha256, validaProgetto, apriProgetto, salvaProgetto, parametriPredefiniti, unitaPredefinite
   };
 });
