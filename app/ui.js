@@ -1080,6 +1080,10 @@
       (sc ? riga('Scenario «' + esc(sc.nome) + '»', esc(MG.testoOrigine(sc, prop))) : '') +
       riga('Segnalazioni del geologo', esc((p.noteZS9 || '').trim() || '—')) +
       (r ? riga('Avvertenza', esc(MG.TESTI.avvertenza)) : '') + '</tbody></table></div>';
+    if (sc) {
+      h += '<div style="margin-top:10px;"><button class="btn btn-sm" type="button" id="mgApplica"' + (prop.disponibile ? '>Applica Mw (' + fmt(prop.mw) + ')' : ' disabled>Applica Mw') + '</button></div>' +
+        '<div id="mgApplicaMsg" role="status"></div>';
+    }
     if (prop.esito === 'coordinate') h += '<div class="alert alert-info" style="margin-top:10px;">Inserisci le coordinate del sito in «Progetto» per ottenere la proposta.</div>';
     if (prop.esito === 'disaggregazione_richiesta') h += '<div class="alert alert-warn" style="margin-top:10px;">' + testoDisaggregazione() + '</div>';
     if (sc) {
@@ -1091,6 +1095,23 @@
     if (r && r.tabella) h += '<div class="section-title">Sito esterno: tabella delle 36 zone</div><div class="table-scroll">' + tabellaZS9(r, 'data-table zs9-tab') + '</div>';
     h += '<div class="section-title">Fonte, criterio e limiti</div>' + noteMetodoZS9('hint');
     box.innerHTML = h;
+    const applica = $('mgApplica');
+    if (applica) applica.addEventListener('click', applicaMwDaScheda);
+  }
+  /**
+   * «Applica Mw» della scheda Magnitudo: stessa funzione del pannello Scenario. Il controllo della
+   * motivazione sta solo qui: applicaProposta serve anche ai nuovi scenari, che nascono senza.
+   */
+  function applicaMwDaScheda() {
+    const sc = scenario(), prop = proposta(); if (!sc || !prop.disponibile) return;
+    const esito = (classe, testo) => { $('mgApplicaMsg').innerHTML = '<div class="alert ' + classe + '" style="margin-top:8px;">' + esc(testo) + '</div>'; };
+    if (!MG.datiMagnitudo(sc).motivazione.trim()) {
+      esito('alert-warn', 'La Mw non è stata applicata: manca la motivazione. Compilala nel pannello «Scenario», poi premi di nuovo «Applica Mw».');
+      return;
+    }
+    MG.applicaProposta(sc, prop);
+    renderScenario(); inputCambiato(); renderRisultati();
+    esito('alert-info', 'Mw ' + fmt(prop.mw) + ' applicata allo scenario «' + sc.nome + '». La motivazione scritta resta: controlla che sia riferita a questo valore.');
   }
   /** Sezione 1.1 della stampa. */
   function stampaMagnitudo(sc) {
