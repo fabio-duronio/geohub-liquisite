@@ -33,7 +33,7 @@ Con coordinate valide l'app propone la M_w dalla zonazione sismogenetica ZS9 (mo
 
 - **sito interno a una zona**: M_w = M_w,max della zona, dalla Tab. A1.1 delle Linee guida LQ v1.0 (pag. 31), che comprende le zone 923 e 927 (7,06);
 - **sito sul confine comune di più zone**: la M_w,max più alta (scelta prudenziale);
-- **sito esterno**: distanza minima R_i da tutte le 36 zone, M_s,i = 1 + 3·log₁₀R_i, M_w = massima M_i fra le sole zone con M_s,i < M_i. Il criterio è un'interpretazione della regola delle Linee guida LQ (pag. 30), decisa il 12/11/2026. La tabella completa (zona, R_i, M_s,i, M_i, esito), comprese le zone escluse, è nella scheda «Magnitudo M_w» e in stampa;
+- **sito esterno**: distanza minima R_i da tutte le 36 zone, M_s,i = 1 + 3·log₁₀R_i, M_w = massima M_i fra le sole zone con M_s,i < M_i. Il criterio è un'interpretazione applicativa di GeoHub della regola delle Linee guida LQ (pag. 30). La tabella completa (zona, R_i, M_s,i, M_i, esito), comprese le zone escluse, è nella scheda «Magnitudo M_w» e in stampa;
 - **nessuna zona con M_s,i < M_i**: esito «disaggregazione richiesta». La disaggregazione non è calcolata dall'app: la M_w si inserisce a mano con la fonte.
 
 Nello scenario si sceglie l'origine della M_w:
@@ -41,7 +41,7 @@ Nello scenario si sceglie l'origine della M_w:
 - **proposta dalle zone ZS9**: la M_w prende il valore proposto. Se cambiano le coordinate, la M_w segue la nuova proposta solo se era uguale alla precedente;
 - **inserimento manuale**: il valore resta quello scritto. I progetti salvati con versioni precedenti si aprono così.
 
-In entrambi i casi la M_w resta modificabile. La **motivazione è sempre obbligatoria**, anche quando la M_w coincide con la proposta (decisione del 21/11/2026): finché manca, stampa ed esportazione CSV sono bloccate (il calcolo resta possibile). La stampa riporta l'avvertenza: datum del file ZS9 non dichiarato, appartenenza alla zona geometrica e indicativa. Avvisi: M_w < 5, fuori dalle condizioni delle Linee guida LQ (riferite alla microzonazione; le NTC 2018 non hanno un criterio sulla magnitudo); M_w < 5,5, fuori dal campo di Cetin et al. (2018).
+In entrambi i casi la M_w resta modificabile. La **motivazione è sempre obbligatoria**, anche quando la M_w coincide con la proposta (scelta di GeoHub): finché manca, stampa ed esportazione CSV sono bloccate (il calcolo resta possibile). La stampa riporta l'avvertenza: datum del file ZS9 non dichiarato, appartenenza alla zona geometrica e indicativa. Avvisi: M_w < 5, fuori dalle condizioni delle Linee guida LQ (riferite alla microzonazione; le NTC 2018 non hanno un criterio sulla magnitudo); M_w < 5,5, fuori dal campo di Cetin et al. (2018).
 
 In «Progetto» un campo raccoglie le segnalazioni del geologo sulle distanze e sull'applicabilità del modello; compare in stampa.
 
