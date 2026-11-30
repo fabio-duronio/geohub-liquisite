@@ -23,7 +23,7 @@ function check(nome, valore, atteso) {
   passa ? ok++ : ko++;
   if (verbose || !passa) console.log((passa ? '  ok   ' : '  ERRORE ') + nome + ': ' + JSON.stringify(valore) + (passa ? '' : ' (atteso ' + JSON.stringify(atteso) + ')'));
 }
-const ver = { motore: L.VERSIONE_MOTORE, indici: IND.VERSIONE_INDICI, cedimenti: CED.VERSIONE_CEDIMENTI, zs9: '1.2.0' };
+const ver = { motore: L.VERSIONE_MOTORE, indici: IND.VERSIONE_INDICI, cedimenti: CED.VERSIONE_CEDIMENTI, zs9: '1.2.1' };
 const pr = E.progettoEsempio(), sc = pr.scenari[0], pv = pr.prove.find(p => p.id === sc.provaId) || pr.prove[0];
 
 const fc = P.firmaInput(pv, sc, ver.motore), fr = P.firmaRapporto(pv, sc, ver);
@@ -63,7 +63,7 @@ check('due configurazioni che differiscono solo per FSrif hanno impronte diverse
 
 const r = F.calcolaScenario(pv, sc, L);
 const csv = XP.csvRisultati(pr, pv, sc, r, { versioni: ver });
-check('CSV: versioni e firma del rapporto', csv.includes('indici ' + ver.indici) && csv.includes('cedimenti ' + ver.cedimenti) && csv.includes('ZS9 1.2.0') && csv.includes('firma del rapporto;' + fr), true);
+check('CSV: versioni e firma del rapporto', csv.includes('indici ' + ver.indici) && csv.includes('cedimenti ' + ver.cedimenti) && csv.includes('ZS9 1.2.1') && csv.includes('firma del rapporto;' + fr), true);
 check('CSV senza versioni: nessuna riga dei moduli', XP.csvRisultati(pr, pv, sc, r).includes('firma del rapporto'), false);
 
 console.log('Risultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');

@@ -3,7 +3,7 @@
 //
 // Uso:  node verifiche/verifica_magnitudo.mjs      (esce con codice 1 se un controllo fallisce)
 //
-// 1. File copiati da GeoHub-SismaSite (PR #31, zs9 v1.2.0) senza modifiche: impronte SHA-256.
+// 1. File copiati da GeoHub-SismaSite (PR #31; zs9 v1.2.1 dalla v1.11.1) senza modifiche: impronte SHA-256.
 // 2. dati/zs9-data.js (per il browser) contiene lo stesso testo di dati/zs9-data.json.
 // 3. Controllo delle coordinate: intervallo, valori non numerici, ordine lat/lon, fuori Italia.
 // 4. Proposta per le località di controllo (stessi casi delle verifiche di SismaSite).
@@ -33,17 +33,17 @@ const check = (nome, ottenuto, atteso) => {
 };
 const sha = (rel) => createHash('sha256').update(readFileSync(new URL('../' + rel, import.meta.url))).digest('hex');
 
-console.log('1. File copiati da GeoHub-SismaSite senza modifiche (PR #31, zs9 v1.2.0)');
+console.log('1. File copiati da GeoHub-SismaSite senza modifiche (PR #31; zs9 v1.2.1 dalla v1.11.1)');
 {
   const ATTESI = {
-    'moduli/zs9.js': '615243123454bd4b5f95a24bafb24b5853a546abe97c7e850ab2d61752d9d6aa',
+    'moduli/zs9.js': '1d1731e88a5dd1ebca6d3aa4984401f3426aeb026abde6e8d17bb2a8b5ec3f56',
     'dati/zs9-data.json': '3a15606a05e51713a2ca66065a53343e39da8b392d061141c5efa9e196ea1dc0',
     'strumenti/convert_zs9.py': 'a738a135ecd06742dca8c66397252439bcb59d209cf032b856c2032e37defb31',
-    'verifiche/verifica_zs9.mjs': '6ff2b06866650d52844099bbe84bb154bcf4ad3e74d14b95b99586ab722bc49d',
-    'verifiche/verifica_zs9.py': '24da04b85a30c3cf9c1d579de0ba2c485af287d60728d89a30820905a5bac079'
+    'verifiche/verifica_zs9.mjs': 'b3a86bfd12025b550348ad5b3b6b5b63c3ab7bea944a3852ae0f5c7e752bd090',
+    'verifiche/verifica_zs9.py': '0d2e7b6fd54c024c6b41a3529fa34433cd1342564d93889007cc3069e3d0b15a'
   };
   for (const [f, h] of Object.entries(ATTESI)) check('SHA-256 di ' + f, sha(f), h);
-  check('versione del modulo', ZS9.VERSIONE, '1.2.0');
+  check('versione del modulo', ZS9.VERSIONE, '1.2.1');
   check('versione verificata dal livello applicativo', MG.VERSIONE_ZS9, ZS9.VERSIONE);
 }
 
