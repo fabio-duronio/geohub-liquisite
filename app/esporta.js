@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function (P, F) {
   'use strict';
 
-  /** Struttura del CSV (v1.0.2): 2. I CSV della 1.0.x non hanno la riga `# schema_version` e valgono «versione 1». Regola in docs/sviluppo.md. */
+  /** Struttura del CSV (v1.0.2): 2. I CSV delle versioni 1.0.0–1.0.1 non hanno la riga `# schema_version` e valgono «versione 1». Regola in docs/sviluppo.md. */
   const SCHEMA_CSV = 2;
 
   function testoSicuro(s) {
@@ -77,6 +77,8 @@
     if (ced && ced.stato === 'calcolato') {
       riga(['# Cedimento post-sismico 0-20 m (Zhang et al. 2002)', 'S_min (cm)', ced.Smin * 100, 'S_max (cm)', ced.Smax * 100, 'completo', ced.completo ? 'si' : 'no']);
     }
+    // Riga nuova dello schema 2: in coda all'intestazione, perché la tabella resta l'ultimo blocco del file.
+    riga(['# Provenienza di a_max', P.provenienzaAmax(scenario).testo]);
     riga(['# Dati della prova convertiti nelle unità interne; celle vuote = dato mancante o non calcolato']);
     const chiavi = ['z'].concat(colIn.map(c => 'in:' + c), ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'], M.intermedie, M.finali, scenario.metodo === 'bi2014Cpt' ? ['epsV'] : []);
     const intest = chiavi.map(k => {

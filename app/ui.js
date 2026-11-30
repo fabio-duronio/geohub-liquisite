@@ -193,6 +193,61 @@
   });
 
   // ---------------------------------------------------------------------------
+  // Provenienza di a_max
+  // ---------------------------------------------------------------------------
+  /** Campi del modulo: [id, chiave, etichetta, tipo]. */
+  const CAMPI_AMAX = [
+    ['scAmaxSL', 'statoLimite', 'Stato limite', 'sl'], ['scAmaxTR', 'TR', 'T<sub>R</sub> [anni]', 'n'], ['scAmaxAg', 'ag', 'a<sub>g</sub>/g su suolo A', 'n'],
+    ['scAmaxSS', 'SS', 'S<sub>S</sub>', 'n'], ['scAmaxST', 'ST', 'S<sub>T</sub>', 'n'],
+    ['scAmaxMetodo', 'metodoRSL', 'Metodo di analisi', 't'], ['scAmaxRif', 'riferimentoRSL', 'Riferimento della risposta sismica locale', 't'],
+    ['scAmaxApp', 'app', 'App GeoHub di provenienza (se applicabile)', 't'], ['scAmaxAppVer', 'appVersione', 'Versione dell\'app', 't'],
+    ['scAmaxNota', 'nota', 'Nota di provenienza (obbligatoria)', 'nota']
+  ];
+
+  function bloccoProvenienzaAmax(sc) {
+    const m = { ...P.amaxMetaVuoti(), ...(sc.amaxMeta || {}) };
+    const opz = (v, sel, t) => '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + esc(t) + '</option>';
+    let h = '<div class="mw-blocco"><div class="field"><label for="scAmaxOrigine">Provenienza di a<sub>max</sub></label><select id="scAmaxOrigine">' +
+      opz('', m.origine || '', 'non indicata') + P.ORIGINI_AMAX.map(o => opz(o, m.origine, P.NOMI_ORIGINI_AMAX[o])).join('') + '</select></div>';
+    const esclusi = m.origine === 'rsl' ? ['SS', 'ST'] : ['metodoRSL', 'riferimentoRSL'];
+    for (const [id, k, etichetta, tipo] of CAMPI_AMAX) {
+      if (!m.origine || (m.origine === 'altro' && k !== 'nota') || esclusi.includes(k)) continue;
+      const valore = m[k] === null || Number.isNaN(m[k]) ? '' : m[k];
+      const max = ' maxlength="' + P.MAX_TESTO_AMAX + '"';
+      h += '<div class="field"><label for="' + id + '">' + etichetta + '</label>' +
+        (tipo === 'sl' ? '<select id="' + id + '">' + opz('', m[k] || '', '—') + P.STATI_LIMITE_AMAX.map(o => opz(o, m[k], o)).join('') + '</select>'
+          : tipo === 'nota' ? '<textarea id="' + id + '"' + max + '>' + esc(valore) + '</textarea>'
+            : '<input type="text" id="' + id + '"' + (tipo === 'n' ? ' inputmode="decimal"' : max) + ' value="' + esc(valore) + '">') + '</div>';
+    }
+    return h + '<div class="hint" id="scAmaxProv" role="status"></div></div>';
+  }
+
+  function aggiornaStatoProvenienza(sc) {
+    const box = $('scAmaxProv'); if (!box) return;
+    const p = P.provenienzaAmax(sc);
+    box.textContent = p.dichiarata === null ? 'Origine non indicata: in stampa e CSV compare così.'
+      : p.documentata ? 'Provenienza documentata.'
+        : 'In stampa e CSV: «provenienza non documentata».' + (p.mancanti.length ? ' Campi che mancano: ' + p.mancanti.map(k => P.NOMI_CAMPI_AMAX[k]).join(', ') + '.' : '');
+  }
+
+  function collegaProvenienzaAmax(sc) {
+    const scrivi = (k, v) => { sc.amaxMeta = { ...P.amaxMetaVuoti(), ...(sc.amaxMeta || {}), [k]: v }; };
+    const sel = $('scAmaxOrigine');
+    // Cambiando origine i valori già inseriti si conservano.
+    if (sel) sel.addEventListener('change', () => { scrivi('origine', sel.value || null); renderScenario(); inputCambiato(); $('scAmaxOrigine').focus(); });
+    for (const [id, k, , tipo] of CAMPI_AMAX) {
+      const el = $(id); if (!el) continue;
+      el.addEventListener(tipo === 'sl' ? 'change' : 'input', () => {
+        const v = tipo === 'n' ? leggiNumero(el) : tipo === 'sl' ? el.value || null : el.value;
+        // Un numero non leggibile resta segnalato nel campo e non si salva.
+        scrivi(k, tipo === 'n' && !isNum(v) ? null : v);
+        aggiornaStatoProvenienza(sc); inputCambiato();
+      });
+    }
+    aggiornaStatoProvenienza(sc);
+  }
+
+  // ---------------------------------------------------------------------------
   // Pannello: scenario
   // ---------------------------------------------------------------------------
   function renderScenario() {
@@ -221,10 +276,11 @@
       '<div class="field"><label for="scAmax">a<sub>max</sub> in superficie [g]</label><input type="text" inputmode="decimal" step="0.001" min="0" id="scAmax" value="' + esc(sc.amax ?? '') + '" aria-describedby="scAmaxAvv"><div class="field-warn" id="scAmaxAvv" role="status" hidden></div></div></div>' +
       '<div class="field"><label for="scMwMot">Motivazione della M<sub>w</sub> (obbligatoria)</label><textarea id="scMwMot" placeholder="es. disaggregazione INGV, nodo …, probabilità di superamento …">' + esc(dm.motivazione) + '</textarea></div>' +
       '<div id="scMwMsg"></div></div>';
+    h += bloccoProvenienzaAmax(sc);
     h += '<div class="hint" style="margin:-4px 0 10px;">a<sub>max</sub> è l\'accelerazione massima attesa in superficie, in campo libero, nel sito: non è la a<sub>g</sub> della mappa di pericolosità, riferita a suolo rigido e pianeggiante. ' +
       'Con l\'approccio semplificato a<sub>max</sub> = S·a<sub>g</sub>, con S = S<sub>S</sub>·S<sub>T</sub> (NTC 2018, §3.2.3.2.1; relazione esplicita per a<sub>max</sub> nel Cap. 7, per esempio §7.11.3.5.2 e §7.11.6.2.1); altrimenti viene da un\'analisi di risposta sismica locale. ' +
       '<a href="https://fabio-duronio.github.io/geohub-sismasite/" target="_blank" rel="noopener noreferrer">GeoHub-SismaSite ↗</a> la calcola dalle coordinate; a<sub>g</sub> e disaggregazione si consultano anche sulle ' + LINK_INGV + '. ' +
-      'Il valore si riporta qui a mano: nelle note indica fonte, stato limite, tempo di ritorno, categoria di sottosuolo e topografica.</div>';
+      'Il valore si riporta qui a mano: la provenienza si dichiara nei campi «Provenienza di a<sub>max</sub>»; categoria di sottosuolo e topografica si possono indicare nella nota di provenienza.</div>';
     if (sc.metodo === 'cetin2018Spt' || sc.metodo === 'kayen2013Vs') {
       h += '<div class="field"><label for="scVs12">V*<sub>s,12</sub> [m/s]</label><input type="text" inputmode="decimal" step="1" id="scVs12" value="' + esc(sc.opzioni.Vs12 ?? '') + '"><div class="hint">Vs media nei primi 12 m, usata nel coefficiente r<sub>d</sub> del metodo.</div></div>';
     }
@@ -243,6 +299,7 @@
     const num = (id, set) => { const el = $(id); if (el) el.addEventListener('input', () => { set(leggiNumero(el)); inputCambiato(); }); };
     num('scMw', v => { sc.Mw = v; aggiornaMsgMw(); }); num('scAmax', v => { sc.amax = v; aggiornaAvvisoAmax(); });
     aggiornaAvvisoAmax();
+    collegaProvenienzaAmax(sc);
     box.querySelectorAll('input[name="scMwOrig"]').forEach(el => el.addEventListener('change', () => {
       sc.magnitudo = { ...MG.datiMagnitudo(sc), origine: el.value };
       if (el.value === 'zs9') MG.applicaProposta(sc, proposta());
@@ -1479,7 +1536,7 @@
       riga('Provenienza dei dati', esc(pv.provenienza || '—')) +
       riga('Parametri della prova', esc(parProva || '—')) +
       riga('Scenario', esc(sc.nome)) + riga('Metodo', esc(P.NOMI_METODI[sc.metodo]) + (opz ? ' · ' + esc(opz) : '')) +
-      riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('amax in superficie', fmt(sc.amax, 3) + ' g') + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
+      riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('amax in superficie', fmt(sc.amax, 3) + ' g – ' + esc(P.provenienzaAmax(sc).testo)) + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
       (sc.note ? riga('Note e fonti dei parametri', esc(sc.note)) : '') + '</tbody></table>';
     h += '<table class="st-tab num"><thead><tr><th>da [m]</th><th>a [m]</th><th>γ [kN/m³]</th><th>γsat [kN/m³]</th><th>FC [%]</th><th>descrizione</th></tr></thead><tbody>' +
       sc.strati.map(s => '<tr><td>' + fmt(s.da) + '</td><td>' + fmt(s.a) + '</td><td>' + fmt(s.gamma, 1) + '</td><td>' + fmt(s.gammaSat, 1) + '</td><td>' + (isNum(s.FC) ? fmt(s.FC, 0) : '–') + '</td><td style="text-align:left;">' + esc(s.descrizione || '') + '</td></tr>').join('') + '</tbody></table>';
