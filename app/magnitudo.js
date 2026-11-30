@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Fabio Duronio — AGPL-3.0 con i termini aggiuntivi del file NOTICE.
  *
  * Livello applicativo, nessuna formula: zona, distanze, Ms_i e Mw proposta vengono dal modulo
- * moduli/zs9.js (v1.2.0, copiato da GeoHub-SismaSite senza modifiche). Qui ci sono solo:
+ * moduli/zs9.js (v1.2.1, copiato da GeoHub-SismaSite senza modifiche). Qui ci sono solo:
  *  - il controllo delle coordinate del sito inserite nel progetto (gradi decimali, WGS84);
  *  - la lettura dell'esito del modulo per interfaccia e stampa;
  *  - le regole dell'app sulla Mw dello scenario: proposta ZS9 o inserimento manuale, motivazione
@@ -24,7 +24,7 @@
   const num = (v, cifre = 2) => isNum(v) ? v.toFixed(cifre).replace('.', ',') : '–';
 
   /** Versione del modulo ZS9 con cui è stato verificato questo livello applicativo. */
-  const VERSIONE_ZS9 = '1.2.0';
+  const VERSIONE_ZS9 = '1.2.1';
   const ORIGINI = Object.freeze(['zs9', 'manuale']);
   const ETICHETTE_ORIGINE = Object.freeze({ zs9: 'proposta dalle zone ZS9 (coordinate del sito)', manuale: 'inserimento manuale' });
 
