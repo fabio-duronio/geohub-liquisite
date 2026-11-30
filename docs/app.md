@@ -29,7 +29,7 @@ I campi numerici accettano la virgola o il punto come separatore decimale, non i
 
 ## Magnitudo M_w
 
-Con coordinate valide l'app propone la M_w dalla zonazione sismogenetica ZS9 (modulo `moduli/zs9.js` v1.2.0, lo stesso di GeoHub-SismaSite, copiato senza modifiche):
+Con coordinate valide l'app propone la M_w dalla zonazione sismogenetica ZS9 (modulo `moduli/zs9.js` v1.2.1, lo stesso di GeoHub-SismaSite, copiato senza modifiche):
 
 - **sito interno a una zona**: M_w = M_w,max della zona, dalla Tab. A1.1 delle Linee guida LQ v1.0 (pag. 31), che comprende le zone 923 e 927 (7,06);
 - **sito sul confine comune di più zone**: la M_w,max più alta (scelta prudenziale);

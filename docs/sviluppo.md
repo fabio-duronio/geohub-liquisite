@@ -26,7 +26,7 @@ app/                interfaccia: nessuna formula di liquefazione
   magnitudo.js        coordinate del sito e Mw dello scenario: proposta ZS9, motivazione, avvisi
   ui.js · workspace.js · import-workspace.js · guida-importa.js
 moduli/
-  zs9.js              modulo ZS9 v1.2.0 di GeoHub-SismaSite (PR #31), copiato senza modifiche
+  zs9.js              modulo ZS9 v1.2.1 di GeoHub-SismaSite (v1.11.1), copiato senza modifiche
 dati/
   fusi-ntc2018.json   fusi della Fig. 7.11.1 digitalizzati
   fusi-ntc2018.js     stessi dati per il browser (verificati uguali al JSON)
