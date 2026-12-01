@@ -290,7 +290,9 @@
     }
     h += '<div class="field"><label for="scFsRif">FS di riferimento</label><input type="text" inputmode="decimal" step="0.05" id="scFsRif" value="' + esc(sc.opzioni.FSrif ?? '') + '"' + (F.statoFsRiferimento(sc).valido ? '' : ' aria-invalid="true"') + ' aria-describedby="scFsRifErr"><div class="field-err" id="scFsRifErr" role="alert"' + (F.statoFsRiferimento(sc).valido ? ' hidden' : '') + '>' + esc(F.statoFsRiferimento(sc).motivo) + '</div><div class="hint">Vuoto: 1,25, valore raccomandato da EN 1998-5, § 4.1.4. Le NTC 2018 non fissano un minimo: il margine è valutato e motivato dal progettista.</div></div>';
     h += '<div class="field"><label for="scNote">Note e fonti dei parametri</label><textarea id="scNote">' + esc(sc.note) + '</textarea></div>';
+    h += bloccoCopiaDatiSito(sc);
     box.innerHTML = h;
+    collegaCopiaDatiSito(sc);
     $('sumScenario').textContent = sc.nome;
 
     $('scNome').addEventListener('input', (e) => { sc.nome = e.target.value; aggiornaEtichette(); });
@@ -315,6 +317,36 @@
       if (st.valido) elRif.removeAttribute('aria-invalid'); else elRif.setAttribute('aria-invalid', 'true');
       box.textContent = st.motivo; box.hidden = st.valido;
       renderStato(); renderRisultati();
+    });
+  }
+
+  // Copia di stratigrafia, falda ed esclusioni da un altro scenario (v1.0.2): solo su azione esplicita.
+  function bloccoCopiaDatiSito(sc) {
+    const altri = S.pr.scenari.filter(s => s.id !== sc.id);
+    return '<div class="field"><label for="scCopiaDa">Copia dati di sito da…</label>' +
+      '<div class="btn-row"><select id="scCopiaDa"' + (altri.length ? '' : ' disabled') + '><option value="">— scegli lo scenario —</option>' +
+      altri.map(s => '<option value="' + esc(s.id) + '">' + esc(s.nome) + ' (' + esc(provaDi(s) ? provaDi(s).nome : '?') + ')</option>').join('') + '</select>' +
+      '<button class="btn btn-sm" type="button" id="scCopiaBtn" disabled>Copia</button></div>' +
+      '<div class="hint">Copia stratigrafia, falda di verifica, esclusioni motivate e dati della verifica preliminare. Non copia metodo, M<sub>w</sub>, a<sub>max</sub>, opzioni e note. È una copia istantanea: le modifiche successive non si propagano.</div>' +
+      '<div id="scCopiaMsg" role="status"></div></div>';
+  }
+
+  function collegaCopiaDatiSito(sc) {
+    const sel = $('scCopiaDa'), btn = $('scCopiaBtn');
+    sel.addEventListener('change', () => { btn.disabled = !sel.value; });
+    btn.addEventListener('click', () => {
+      const src = S.pr.scenari.find(s => s.id === sel.value);
+      if (!src || src.id === sc.id) return;
+      const n = Array.isArray(sc.strati) ? sc.strati.length : 0;
+      if (n > 0 && !confirm('Lo scenario «' + sc.nome + '» ha già ' + n + (n === 1 ? ' strato' : ' strati') + ': ' + (n === 1 ? 'sarà sostituito' : 'saranno sostituiti') +
+        ' dalla stratigrafia di «' + src.nome + '» (' + src.strati.length + (src.strati.length === 1 ? ' strato' : ' strati') + '), con falda di verifica, esclusioni e dati della verifica preliminare. Continuare?')) return;
+      P.copiaDatiSito(src, sc);
+      // il risultato già calcolato non vale più, anche se i dati copiati sono identici: nessun calcolo automatico
+      const r = risultatoDi(sc); if (r) r.firma = null;
+      S.esclSel = null;
+      renderTutto();
+      $('scCopiaMsg').innerHTML = '<div class="alert alert-info" style="margin-top:8px;">Copiati ' + sc.strati.length + (sc.strati.length === 1 ? ' strato' : ' strati') +
+        ' dallo scenario «' + esc(src.nome) + '». Controlla stratigrafia e verifica preliminare, poi ricalcola lo scenario.</div>';
     });
   }
 
