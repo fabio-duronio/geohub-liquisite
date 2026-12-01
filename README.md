@@ -59,7 +59,7 @@ I tratti non indagati o non calcolati non sono mai considerati sicuri.
 - non impone un fattore di sicurezza minimo;
 - non usa classi o zone della microzonazione sismica;
 - non calcola gli spostamenti laterali né l'indice LSN;
-- non converte le prove DPSH o le CPT a punta meccanica in dati equivalenti.
+- non converte le prove DPSH in dati equivalenti; le CPT a punta meccanica si usano solo con la correzione empirica di Facciorusso et al. (2017), con i limiti descritti nella documentazione.
 
 Le scelte di progetto e l'impiego dei risultati restano a carico del professionista. Dettagli in [Uso e limiti](docs/app.md#limiti).
 

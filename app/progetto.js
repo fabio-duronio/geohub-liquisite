@@ -7,12 +7,12 @@
  *
  * Progetto (serializzabile):
  * {
- *   formato: 'geohub-liquisite-progetto', versioneFormato: 2,
+ *   formato: 'geohub-liquisite-progetto', versioneFormato: 3,
  *   progetto: { titolo, sito, lat, lon, noteZS9, autore, note },   // lat, lon: gradi decimali WGS84 o null
  *   prove: [Prova], scenari: [Scenario], provaAttiva, scenarioAttivo,
  *   risultati: { [scenarioId]: Risultato }        // solo in memoria: non salvato né ricaricato
  * }
- * Prova: { id, nome, tipo: 'CPTE'|'CPTU'|'SPT'|'VS', provenienza, esempio (bool),
+ * Prova: { id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS', provenienza, esempio (bool),
  *          unita: { z, qc?, fs?, u2? }, colonne: [...], dati: [[numero|null, …]],
  *          parametri: { CE, CB, CS, sporgenza, senzaRivestimento, ar } (secondo il tipo) }
  * Scenario: { id, nome, colore, provaId, metodo, Mw, amax, zFalda,
@@ -28,20 +28,23 @@
   'use strict';
 
   const FORMATO = 'geohub-liquisite-progetto';
-  // Formato 2 (v1.0.2): il writer scrive sempre 2. I file di formato 1 (1.0.0–1.0.1) si leggono come sono, senza campi nuovi.
-  const VERSIONE_FORMATO = 2;
-  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2]);
+  // Formato 2 (v1.0.2): il writer scriveva 2. I file di formato 1 (1.0.0–1.0.1) si leggono come sono, senza campi nuovi.
+  // Formato 3 (v1.1, specifica P5): tipo di prova CPTM; il writer scrive sempre 3, così una versione
+  // precedente che apre un file nuovo risponde «aggiorna l'app» invece di «tipo non riconosciuto».
+  const VERSIONE_FORMATO = 3;
+  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2, 3]);
 
   const TIPI_PROVA = Object.freeze({
     CPTE: { etichetta: 'CPT a punta elettrica (senza u)', colonne: ['z', 'qc', 'fs'], facoltative: ['FC'] },
     CPTU: { etichetta: 'CPTU (piezocono)', colonne: ['z', 'qc', 'fs', 'u2'], facoltative: ['FC'] },
+    CPTM: { etichetta: 'CPT a punta meccanica (con correzione)', colonne: ['z', 'qc', 'fs'], facoltative: ['FC'] },
     SPT: { etichetta: 'SPT', colonne: ['z', 'N'], facoltative: ['FC'] },
     VS: { etichetta: 'Vs (onde di taglio)', colonne: ['z', 'Vs'], facoltative: ['FC'] }
   });
 
   /** Metodi compatibili con ciascun tipo di prova. */
   const METODI_PER_TIPO = Object.freeze({
-    CPTE: ['bi2014Cpt'], CPTU: ['bi2014Cpt'],
+    CPTE: ['bi2014Cpt'], CPTU: ['bi2014Cpt'], CPTM: ['bi2014Cpt'],
     SPT: ['bi2014Spt', 'cetin2018Spt'],
     VS: ['kayen2013Vs']
   });
@@ -74,7 +77,7 @@
   const FS_RIFERIMENTO = 1.25;
 
   /** Versione dell'applicazione (distinta da quella del motore di calcolo). */
-  const VERSIONE_APP = '1.0.2';
+  const VERSIONE_APP = '1.1.0';
 
   let contatore = 0;
   function nuovoId(prefisso) {
@@ -388,7 +391,7 @@
   /** Parametri della prova ammessi per tipo: n = numero o null, b = booleano. */
   const PARAMETRI_TIPO = Object.freeze({
     SPT: { CE: 'n', CB: 'n', CS: 'n', sporgenza: 'n', senzaRivestimento: 'b' },
-    CPTU: { ar: 'n' }, CPTE: {}, VS: {}
+    CPTU: { ar: 'n' }, CPTE: {}, CPTM: {}, VS: {}
   });
   const OPZIONI_SCENARIO = ['Vs12', 'IcSoglia', 'CFC', 'FSrif'];
 
@@ -444,7 +447,7 @@
     // Cancello di versione: un file scritto da una versione più recente non si apre, perché i campi che questa
     // versione non conosce andrebbero persi in silenzio al salvataggio successivo. La versione la dichiara chi scrive.
     if (Number.isInteger(obj.versioneFormato) && obj.versioneFormato > VERSIONE_FORMATO) err('versioneFormato', 'File creato con una versione più recente di LiquiSite: aggiorna l\'app (formato ' + obj.versioneFormato + ', questa versione legge fino al formato ' + VERSIONE_FORMATO + ')');
-    else if (!VERSIONI_FORMATO_LETTE.includes(obj.versioneFormato)) err('versioneFormato', 'versione ' + descrivi(obj.versioneFormato) + ' non supportata (attese ' + VERSIONI_FORMATO_LETTE.join(' e ') + ')');
+    else if (!VERSIONI_FORMATO_LETTE.includes(obj.versioneFormato)) err('versioneFormato', 'versione ' + descrivi(obj.versioneFormato) + ' non supportata (attese ' + VERSIONI_FORMATO_LETTE.join(', ') + ')');
     if (!isOggetto(obj.progetto)) err('progetto', 'mancante o non è un oggetto');
     if (!Array.isArray(obj.prove)) err('prove', 'deve essere un elenco');
     if (!Array.isArray(obj.scenari)) err('scenari', 'deve essere un elenco');

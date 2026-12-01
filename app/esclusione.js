@@ -89,6 +89,7 @@
 
   function criterio3Strato(L, prova, scenario, risultato, s, ds) {
     const chiave = GRANDEZZA_C3[scenario.metodo];
+    if (prova.tipo === 'CPTM') return { stato: 'non_applicabile', soddisfatto: null, motivo: 'criterio 3 non valutato per la CPT a punta meccanica: la correzione di Facciorusso et al. (2017) riguarda qc1Ncs, non qc1N' };
     if (!chiave) return { stato: 'non_applicabile', soddisfatto: null, motivo: 'criterio definito per SPT e CPT: non si applica a questa prova' };
     if (!risultato || risultato.stato !== 'calcolato') return { stato: 'dati_insufficienti', soddisfatto: null, motivo: 'calcolo non eseguito' };
     const zDa = Math.max(s.da, scenario.zFalda), zA = Math.min(s.a, Z_LIMITE);

@@ -82,8 +82,11 @@
     // D6, schema 2 (v1.0.2 non ancora rilasciata): solo con le CPT, sempre presente, anche con N = 0.
     const fs0 = risultato.riepilogo && risultato.riepilogo.fs0;
     if (fs0) riga(['# Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', fs0.n, 'intervalli', fs0.n ? F.testoFs0(fs0).replace(/^[^:]*: /, '') : 'nessuno']);
+    // CPTM (v1.1, specifica P4): riga e colonne nuove solo in coda, schema_version invariato.
+    const cptm = prova.tipo === 'CPTM' && scenario.metodo === 'bi2014Cpt';
+    if (cptm) riga(['# CPT a punta meccanica', 'qc1Ncs e soglia di Ic corretti con Facciorusso, Madiai, Vannucchi (2017), Bull. Earthquake Eng. 15(9), Eq. 2 e 3 (stima empirica, sigma circa 10 su qc1Ncs); PL non calcolata; criterio 3 non valutato', 'FS −1σ e FS +1σ', F.DICITURA_BANDA_CPTM]);
     riga(['# Dati della prova convertiti nelle unità interne; celle vuote = dato mancante o non calcolato']);
-    const chiavi = ['z'].concat(colIn.map(c => 'in:' + c), ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'], M.intermedie, M.finali, scenario.metodo === 'bi2014Cpt' ? ['epsV'] : []);
+    const chiavi = ['z'].concat(colIn.map(c => 'in:' + c), ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'], M.intermedie, M.finali, scenario.metodo === 'bi2014Cpt' ? ['epsV'] : [], cptm ? M.extraCptm.concat(M.bandaCptm) : []);
     const intest = chiavi.map(k => {
       if (k === 'origineFC') return 'origine FC';
       const g = k.startsWith('in:') ? k.slice(3) : k.startsWith('t:') ? k.slice(2) : k;
@@ -98,6 +101,7 @@
         if (k.startsWith('t:')) return r.tensioni ? r.tensioni[k.slice(2)] : null;
         if (k === 'FC') return r.FC;
         if (k === 'origineFC') return r.origineFC;
+        if (k === 'FSpiu1s' && r.valori && r.valori.FSpiu1sOltre) return 'oltre il campo';
         return F.valoreRisultato(r, k);
       });
       riga(val.concat([r.stato, r.codice || '', r.motivo || '',

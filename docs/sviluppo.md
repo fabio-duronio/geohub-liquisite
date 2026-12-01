@@ -79,12 +79,12 @@ La CSP è una difesa aggiuntiva: la protezione principale resta la validazione d
 
 **Versioni**: la versione dell'app (`VERSIONE_APP` in `app/progetto.js`) e quella del motore (`VERSIONE_MOTORE` in `motore/liquisite.js`) sono distinte. La versione del motore entra nella firma degli input: se cambia, i risultati salvati diventano «non aggiornati».
 
-## Formato del progetto (JSON, `versioneFormato` 2)
+## Formato del progetto (JSON, `versioneFormato` 3)
 
 ```
-{ formato: 'geohub-liquisite-progetto', versioneFormato: 2,
+{ formato: 'geohub-liquisite-progetto', versioneFormato: 3,
   progetto: { titolo, sito, lat, lon, noteZS9, autore, note },   // lat, lon: gradi decimali o null
-  prove: [{ id, nome, tipo: 'CPTE'|'CPTU'|'SPT'|'VS', provenienza, esempio,
+  prove: [{ id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS', provenienza, esempio,
             unita: { z: 'm'|'cm', qc: 'MPa'|'kPa', fs: 'kPa'|'MPa', u2: 'kPa'|'MPa', … },
             colonne: ['z', …], dati: [[numero|null, …]],
             parametri: { CE, CB, CS, sporgenza, senzaRivestimento | ar } }],
@@ -100,8 +100,8 @@ La CSP è una difesa aggiuntiva: la protezione principale resta la validazione d
   provaAttiva, scenarioAttivo }
 ```
 
-- **Versione del formato.** Dalla 1.0.2 il file dichiara `versioneFormato` 2 e chi scrive scrive sempre 2. I file di formato 1 (1.0.0–1.0.1) si aprono come sono, senza campi nuovi, e al salvataggio successivo diventano formato 2. Un formato più recente di quello che l'app legge si rifiuta con «aggiorna l'app»: il progetto corrente non viene toccato.
-- **Schema del CSV (`schema_version`).** La seconda riga del CSV è `# schema_version;2`; i CSV delle versioni 1.0.0–1.0.1 non hanno la riga e valgono «versione 1». Regola: si aggiungono righe e colonne solo in coda (le righe di intestazione in coda all'intestazione, subito prima della tabella, che resta l'ultimo blocco del file); ogni cambio di significato o di ordine incrementa la versione. Chi legge il CSV legge prima la versione, poi interpreta le righe.
+- **Versione del formato.** Dalla 1.1 il file dichiara `versioneFormato` 3 (tipo di prova `CPTM`) e chi scrive scrive sempre 3; nella 1.0.2 era 2. I file di formato 1 (1.0.0–1.0.1) e 2 (1.0.2) si aprono come sono e al salvataggio successivo diventano formato 3. Motivo del passaggio a 3: la 1.0.2 che apre un file con una prova CPTM risponde «aggiorna l'app» invece di «tipo non riconosciuto». Un formato più recente di quello che l'app legge si rifiuta con «aggiorna l'app»: il progetto corrente non viene toccato.
+- **Schema del CSV (`schema_version`).** La seconda riga del CSV è `# schema_version;2`; i CSV delle versioni 1.0.0–1.0.1 non hanno la riga e valgono «versione 1». Regola: si aggiungono righe e colonne solo in coda (le righe di intestazione in coda all'intestazione, subito prima della tabella, che resta l'ultimo blocco del file); ogni cambio di significato o di ordine incrementa la versione. Chi legge il CSV legge prima la versione, poi interpreta le righe. CPT a punta meccanica (1.1): riga `# CPT a punta meccanica` (correzione e dicitura della banda ±1σ) ultima dell'intestazione, dopo la riga dei punti con fs = 0; colonne «qc1Ncs misurato», «Ic corretto», «FS −1σ», «FS +1σ» in fondo alla tabella, prima di stato…assunzioni («oltre il campo» se qc1Ncs corretto + 10 supera 211). Aggiunte in coda: schema 2 invariato.
 - **Provenienza di a_max (`amaxMeta`).** Facoltativa nel file: si scrive solo se compilata. Ogni origine, tranne «altro», richiede stato limite, T_R, a_g/g su suolo A, S_S e S_T (per la risposta sismica locale, al loro posto, metodo e riferimento) e la nota; app e versione si richiedono insieme, se il valore viene da un'app GeoHub. Se manca un campo, in stampa e CSV l'origine vale «altro – provenienza non documentata»; i dati inseriti non vengono modificati e le uscite non si bloccano. Testi di al massimo 300 caratteri. Nel CSV la riga `# Provenienza di a_max` segue le righe di intestazione della 1.0.1; con le CPT è seguita dalla riga `# Punti con fs = 0 kPa non calcolati` (D6, sempre presente, anche con N = 0), ultima dell'intestazione. Entrambe fanno parte dello schema 2. Non entra nella firma degli input; entra nella firma del rapporto.
 - **Dati della prova.** Sono conservati come inseriti, nelle unità dichiarate; la conversione nelle unità del motore avviene solo al calcolo.
 - **Il file è un dato non attendibile.** All'apertura ogni campo è controllato per tipo:
@@ -125,7 +125,7 @@ La CSP è una difesa aggiuntiva: la protezione principale resta la validazione d
 - **Metodi.** Ogni metodo è un blocco chiuso, con equazioni lette sulla pubblicazione originale e citate con pagina o numero di equazione.
 - **Refusi delle fonti.** Vanno documentati in [Metodo di calcolo](metodo.md#refusi-delle-fonti-e-scelte-adottate) con la scelta adottata.
 - **Dati mancanti o non calcolati.** Non diventano mai zero né esclusioni favorevoli. I tratti non indagati sono dati come intervalli (minimo–massimo), mai come sicuri.
-- **Conversioni.** Nessuna conversione universale DPSH → SPT; le CPT a punta meccanica non sono supportate.
+- **Conversioni.** Nessuna conversione universale DPSH → SPT. Le CPT a punta meccanica sono supportate solo con la correzione di Facciorusso et al. (2017), tipo di prova `CPTM`.
 - **Testi dell'interfaccia.**
   - Nessuna frase del tipo «sito sicuro» o «terreno non liquefacibile»: l'esclusione si scrive «verifica omessa ai sensi del §7.11.3.4.2».
   - Nessuna classe di microzonazione per l'IL.

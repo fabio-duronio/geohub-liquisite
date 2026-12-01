@@ -48,6 +48,10 @@
     qc1N: { etichetta: 'qc1N', unita: '–', cifre: 1 },
     dqc1N: { etichetta: 'Δqc1N', unita: '–', cifre: 1 },
     qc1Ncs: { etichetta: 'qc1Ncs', unita: '–', cifre: 1 },
+    qc1NcsMecc: { etichetta: 'qc1Ncs misurato', unita: '–', cifre: 1 },
+    IcCorretto: { etichetta: 'Ic corretto', unita: '–', cifre: 2 },
+    FSmeno1s: { etichetta: 'FS −1σ', unita: '–', cifre: 2 },
+    FSpiu1s: { etichetta: 'FS +1σ', unita: '–', cifre: 2 },
     lunghezzaAste: { etichetta: 'aste', unita: 'm', cifre: 2 },
     CR: { etichetta: 'CR', unita: '–', cifre: 3 },
     CS: { etichetta: 'CS', unita: '–', cifre: 3 },
@@ -82,6 +86,8 @@
       finali: ['CSR', 'CRR', 'FS', 'PL'],
       notaPL: 'PL condizionata di Boulanger & Idriss (2014, Eq. 5.26): FS = 1 corrisponde a PL ≈ 16 %.',
       notaFS: 'FS = CRR/CSR a condizioni di sito (Boulanger & Idriss 2014).',
+      extraCptm: ['qc1NcsMecc', 'IcCorretto'],
+      bandaCptm: ['FSmeno1s', 'FSpiu1s'],
       continuo: true
     },
     bi2014Spt: {
@@ -109,7 +115,7 @@
 
   /** Colonne dei dati originali necessarie al metodo (oltre a z). */
   function campiRichiesti(tipo) {
-    if (tipo === 'CPTE') return ['qc', 'fs'];
+    if (tipo === 'CPTE' || tipo === 'CPTM') return ['qc', 'fs'];
     if (tipo === 'CPTU') return ['qc', 'fs', 'u2'];
     if (tipo === 'SPT') return ['N'];
     return ['Vs'];
@@ -377,7 +383,10 @@
     if (esito.assunzioni) riga.assunzioni = riga.assunzioni.concat(esito.assunzioni);
     if (esito.stato === L.STATI.CALCOLATO) {
       const valori = {};
-      for (const k of METODI[m].intermedie.concat(METODI[m].finali)) valori[k] = esito[k] === undefined ? null : esito[k];
+      const extraCptm = (prova.tipo === 'CPTM' && METODI[m].extraCptm) || [];
+      const bandaCptm = (prova.tipo === 'CPTM' && METODI[m].bandaCptm) || [];
+      for (const k of METODI[m].intermedie.concat(extraCptm, METODI[m].finali, bandaCptm)) valori[k] = esito[k] === undefined ? null : esito[k];
+      if (bandaCptm.length) valori.FSpiu1sOltre = esito.FSpiu1sOltre === true;
       if (m === 'bi2014Cpt') valori.FCusato = esito.FC;
       riga.valori = valori;
       if (esito.convergenza) riga.convergenza = esito.convergenza;
@@ -385,11 +394,11 @@
       riga.codice = esito.codice || (esito.errori && esito.errori[0] && esito.errori[0].codice) || null;
       riga.motivo = esito.motivo || (esito.errori || []).map(e => e.campo + ': ' + e.motivo).join('; ');
       if (esito.errori) riga.errori = esito.errori;
-      if (esito.Ic !== undefined) riga.valori = { Ic: esito.Ic, FCusato: esito.FC };
+      if (esito.Ic !== undefined) riga.valori = { Ic: esito.Ic, FCusato: esito.FC, ...(esito.IcCorretto !== undefined ? { IcCorretto: esito.IcCorretto } : {}) };
       // oltre il campo per addensamento: normalizzazione e domanda restano (tabelle, grafici, criterio 3); CRR, FS e PL no
       if (esito.codice === ADDENSATO) {
         const valori = {};
-        for (const k of METODI[m].intermedie.concat(METODI[m].finali)) valori[k] = isNum(esito[k]) ? esito[k] : null;
+        for (const k of METODI[m].intermedie.concat((prova.tipo === 'CPTM' && METODI[m].extraCptm) || [], METODI[m].finali)) valori[k] = isNum(esito[k]) ? esito[k] : null;
         if (m === 'bi2014Cpt') valori.FCusato = esito.FC;
         riga.valori = valori;
       }
@@ -433,7 +442,11 @@
     for (const r of righe) if (r.stato !== 'calcolato' && r.codice) codici[r.codice] = (codici[r.codice] || 0) + 1;
 
     let fsMin = null;
-    for (const r of calc) if (isNum(r.valori.FS) && (fsMin === null || r.valori.FS < fsMin.FS)) fsMin = { FS: r.valori.FS, z: r.z };
+    for (const r of calc) if (isNum(r.valori.FS) && (fsMin === null || r.valori.FS < fsMin.FS)) {
+      fsMin = { FS: r.valori.FS, z: r.z };
+      // CPTM: banda ±1σ dello stesso punto (specifica v1.1, P6)
+      if ('FSmeno1s' in r.valori) Object.assign(fsMin, { FSmeno1s: r.valori.FSmeno1s, FSpiu1s: r.valori.FSpiu1s, FSpiu1sOltre: r.valori.FSpiu1sOltre === true });
+    }
 
     // intervalli consecutivi non calcolati
     const intervalli = [];
@@ -580,5 +593,20 @@
     return r.valori ? r.valori[chiave] : null;
   }
 
-  return { G, METODI, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, testoFs0, confrontaDominio, serie, stratoA, valoreRisultato, puntiPerIL };
+  /** Nota sulla PL per le CPT a punta meccanica (PL non calcolata). */
+  const NOTA_PL_CPTM = 'PL non calcolata per la CPT a punta meccanica: la correzione ha un\'incertezza (circa ±10 su qc1Ncs) che la PL di Boulanger & Idriss non include.';
+  /** Dicitura fissa della banda ±1σ (specifica v1.1, B3): tabella, stampa e CSV. */
+  const DICITURA_BANDA_CPTM = 'effetto di ±1σ della sola correzione CPTM; non è un intervallo di confidenza del FS';
+  /** Testo della banda al punto del FS minimo, per la stampa (specifica v1.1, P6). */
+  function testoBandaFsMin(fm) {
+    if (!fm || !('FSmeno1s' in fm)) return '';
+    const n = (v) => isNum(v) ? v.toFixed(2).replace('.', ',') : '–';
+    return 'FS −1σ ' + n(fm.FSmeno1s) + '; FS +1σ ' + (fm.FSpiu1sOltre ? 'oltre il campo' : n(fm.FSpiu1s)) + ' (' + DICITURA_BANDA_CPTM + ')';
+  }
+  /** Grandezze intermedie mostrate per metodo e tipo di prova. */
+  function intermedieDi(metodo, tipoProva) {
+    return METODI[metodo].intermedie.concat(tipoProva === 'CPTM' ? (METODI[metodo].extraCptm || []) : []);
+  }
+
+  return { G, METODI, NOTA_PL_CPTM, DICITURA_BANDA_CPTM, testoBandaFsMin, intermedieDi, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, testoFs0, confrontaDominio, serie, stratoA, valoreRisultato, puntiPerIL };
 });

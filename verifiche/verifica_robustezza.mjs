@@ -152,7 +152,9 @@ console.log('6. CPT/CPTU — tipo, u2, rapporto d\'area, Ic');
 check('tipo mancante', L.bi2014Cpt(pt, sis, {}).stato, 'input_non_valido');
 check('opz assente', L.bi2014Cpt(pt, sis).stato, 'input_non_valido');
 check('tipo CPT (ambiguo)', L.bi2014Cpt(pt, sis, { tipo: 'CPT' }).stato, 'input_non_valido');
-check('tipo meccanica', L.bi2014Cpt(pt, sis, { tipo: 'CPTM' }).stato, 'input_non_valido');
+check('tipo scritto per esteso (non ammesso)', L.bi2014Cpt(pt, sis, { tipo: 'meccanica' }).stato, 'input_non_valido');
+check('CPTM con u2', codici(L.bi2014Cpt({ ...pt, u2: 50 }, sis, { tipo: 'CPTM' })), ['INCOERENTE']);
+check('CPTM con ar', codici(L.bi2014Cpt(pt, sis, { tipo: 'CPTM', ar: 0.8 })), ['INCOERENTE']);
 check('CPTE con u2', codici(L.bi2014Cpt({ ...pt, u2: 50 }, sis, { tipo: 'CPTE' })), ['INCOERENTE']);
 check('CPTE con ar', codici(L.bi2014Cpt(pt, sis, { tipo: 'CPTE', ar: 0.8 })), ['INCOERENTE']);
 {

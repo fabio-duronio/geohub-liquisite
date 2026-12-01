@@ -50,7 +50,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSIONE_MOTORE = '0.4.0';
+  const VERSIONE_MOTORE = '0.5.0';
   const GAMMA_W = 9.81; // kN/m³
 
   const STATI = Object.freeze({
@@ -551,20 +551,44 @@
   }
 
   /** Tipi di prova penetrometrica statica supportati. */
-  const TIPI_CPT = ['CPTE', 'CPTU'];
+  const TIPI_CPT = ['CPTE', 'CPTU', 'CPTM'];
 
   /**
-   * Boulanger & Idriss (2014) da prova penetrometrica statica a punta elettrica.
+   * Correzione per CPT a punta meccanica con il metodo B&I 2014
+   * [Facciorusso, Madiai, Vannucchi 2017, Bull. Earthquake Eng. 15(9), 3505–3528, Eq. 2 e 3].
+   *   qc1Ncs,m(c) = a·qc1Ncs,m^b + c        (σ = sigmaQ; R² = 0,8651)
+   *   Ic,m(c)     = k·Ic,m                  (σ = sigmaIc; R² = 0,7829)
+   * Calibrata su 3915 coppie CPTm/CPTe di 44 siti del Nord e Centro Italia; verificata sullo
+   * stesso dataset. L'Eq. 2 si applica a qc1Ncs,m calcolato con la procedura B&I dai dati
+   * meccanici grezzi (Ic non corretto); l'Eq. 3 serve solo per la soglia di Ic.
+   * qcIncrocio: soluzione di f(q) = q; sotto questo valore la correzione AUMENTA qc1Ncs.
+   * qcTaraturaMin: limite inferiore dei dati di taratura (lettura della Fig. 12b: valore
+   * approssimato, non dichiarato dagli autori).
+   * Decisioni di Fabio Duronio del 23/11/2026 (scheda del metodo nel progetto GeoHub).
+   */
+  const CORREZIONE_CPTM = Object.freeze({
+    a: 0.0260, b: 1.5611, c: 49.6590, sigmaQ: 10.00,
+    k: 0.9464, sigmaIc: 0.3054,
+    qcIncrocio: 68.93, qcTaraturaMin: 55
+  });
+  function correggiQc1NcsCptm(q) {
+    return CORREZIONE_CPTM.a * Math.pow(q, CORREZIONE_CPTM.b) + CORREZIONE_CPTM.c;
+  }
+
+  /**
+   * Boulanger & Idriss (2014) da prova penetrometrica statica.
    * punto: { z, qc (MPa), fs (kPa), u2 (kPa), sv, sve, FC (facoltativo, misurato) }
    * opz: {
-   *   tipo: 'CPTE' (punta elettrica senza misura di u) | 'CPTU' (piezocono) — obbligatorio;
+   *   tipo: 'CPTE' (punta elettrica senza misura di u) | 'CPTU' (piezocono) |
+   *         'CPTM' (punta meccanica, con la correzione di Facciorusso et al. 2017) — obbligatorio;
    *   ar: rapporto d'area (solo CPTU; se assente si usa 0,8 e lo si segnala);
    *   IcSoglia (default 2,6), CFC (default 0), maxIterazioni (default 200)
    * }
    * CPTE: qt = qc (nessuna misura di u2; u2 non va fornita).
    * CPTU: u2 obbligatoria; se manca → 'dati_insufficienti' (non si assume u2 = 0).
-   * CPT a punta meccanica: non supportata (sottostima la suscettibilità; volume CNR-CentroMS
-   * 2024, pag. 27).
+   * CPTM: qt = qc; qc e fs alla stessa quota nominale, senza traslazioni; nessuna correzione
+   * per peso delle aste o Ct. qc1Ncs corretto con CORREZIONE_CPTM; soglia di Ic sul valore
+   * corretto; PL non calcolata (l'incertezza della correzione non è inclusa nella PL di B&I).
    */
   function bi2014Cpt(punto, sisma, opz) {
     const metodo = 'bi2014Cpt';
@@ -582,8 +606,8 @@
     const CFC = V.num('opz.CFC', opz.CFC, { facoltativo: true }) ?? 0;
     const maxIter = V.num('opz.maxIterazioni', opz.maxIterazioni, { min: 1, facoltativo: true }) ?? 200;
     let ar = null;
-    if (tipo === 'CPTE') {
-      if (punto.u2 !== undefined) V.errore('punto.u2', 'INCOERENTE', 'u2 fornita per una prova CPTE: indicare tipo CPTU');
+    if (tipo === 'CPTE' || tipo === 'CPTM') {
+      if (punto.u2 !== undefined) V.errore('punto.u2', 'INCOERENTE', 'u2 fornita per una prova ' + tipo + ': indicare tipo CPTU');
       if (opz.ar !== undefined) V.errore('opz.ar', 'INCOERENTE', 'ar si usa solo con tipo CPTU');
     } else if (tipo === 'CPTU') {
       if (punto.u2 !== undefined) V.num('punto.u2', punto.u2);
@@ -603,6 +627,9 @@
     if (tipo === 'CPTE') {
       qt = qc * 1000;
       assunzioni.push({ codice: 'QT_UGUALE_QC', descrizione: 'CPTE senza misura di u2: qt = qc.' });
+    } else if (tipo === 'CPTM') {
+      qt = qc * 1000;
+      assunzioni.push({ codice: 'QT_UGUALE_QC', descrizione: 'CPTM senza misura di u2: qt = qc; qc e fs alla stessa quota nominale, nessuna correzione per peso delle aste o Ct.' });
     } else {
       if (punto.u2 === undefined) return datiInsufficienti(metodo, z, 'U2_MANCANTE', 'CPTU senza u2 al punto: dato mancante, non si assume u2 = 0.');
       if (ar === null) {
@@ -624,12 +651,28 @@
       origineFC = 'stimato da Ic (C_FC = ' + CFC + ')';
     }
 
-    if (cls.Ic > IcSoglia) {
-      return nonApplicabile(metodo, z, 'IC_OLTRE_SOGLIA',
-        'Ic = ' + cls.Ic.toFixed(2).replace('.', ',') + ' > soglia ' + numeroIt(IcSoglia) + ': comportamento di tipo argilloso, il metodo non si applica a questo punto [B&I 2014, pag. 21 e 99]. ' +
-        'Non è un\'esclusione ai sensi del §7.11.3.4.2 delle NTC 2018 e non dimostra l\'assenza di problemi ciclici: il comportamento dei terreni fini va valutato con altri criteri.',
-        { tipo, qt, ar, ...cls, FC, origineFC, IcSoglia, assunzioni });
+    // CPTM: la soglia si applica a Ic corretto [Facciorusso et al. 2017, Eq. 3]; FC resta stimato
+    // dall'Ic non corretto (la correzione di qc1Ncs lo include già, nessuna doppia correzione).
+    const cptm = tipo === 'CPTM';
+    const IcCorretto = cptm ? CORREZIONE_CPTM.k * cls.Ic : null;
+    const IcPerSoglia = cptm ? IcCorretto : cls.Ic;
+    const extraCptm = cptm ? { IcCorretto } : {};
+    const avvisiIc = [];
+    if (cptm && Math.abs(IcCorretto - IcSoglia) <= CORREZIONE_CPTM.sigmaIc) {
+      avvisiIc.push(avviso('CPTM_IC_INCERTO', 'fuori_campo',
+        'CPTM: classificazione incerta. Ic corretto = ' + numeroIt(IcCorretto) + ' è entro ±' + numeroIt(CORREZIONE_CPTM.sigmaIc) +
+        ' (incertezza della correzione di Ic) dalla soglia ' + numeroIt(IcSoglia) + '; il punto può cadere dall\'altra parte della soglia [Facciorusso et al. 2017, Eq. 3].'));
     }
+    if (IcPerSoglia > IcSoglia) {
+      return nonApplicabile(metodo, z, 'IC_OLTRE_SOGLIA',
+        (cptm
+          ? 'Ic corretto = ' + IcCorretto.toFixed(2).replace('.', ',') + ' (Ic misurato ' + cls.Ic.toFixed(2).replace('.', ',') + ' × ' + numeroIt(CORREZIONE_CPTM.k) + ')'
+          : 'Ic = ' + cls.Ic.toFixed(2).replace('.', ',')) +
+        ' > soglia ' + numeroIt(IcSoglia) + ': comportamento di tipo argilloso, il metodo non si applica a questo punto [B&I 2014, pag. 21 e 99]. ' +
+        'Non è un\'esclusione ai sensi del §7.11.3.4.2 delle NTC 2018 e non dimostra l\'assenza di problemi ciclici: il comportamento dei terreni fini va valutato con altri criteri.',
+        { tipo, qt, ar, ...cls, ...extraCptm, FC, origineFC, IcSoglia, assunzioni, avvisi: avvisiIc });
+    }
+    avvisi.push(...avvisiIc);
 
     // qc1N e qc1Ncs iterativi [B&I 2014, Eq. 2.4, 2.10, 2.15a–b, 2.22]
     const qcN = qt / PA;
@@ -642,40 +685,78 @@
       return qc1N + dq;
     };
     const it = iteraPuntoFisso(qcN, passo, 1e-9, maxIter);
-    const qc1Ncs = it.x;
-    if (!it.convergenza.convergente) return nonConvergente(metodo, z, it.convergenza, { qt, qcN, CN, qc1N, qc1Ncs }, avvisi);
+    const qc1NcsGrezzo = it.x;
+    if (!it.convergenza.convergente) return nonConvergente(metodo, z, it.convergenza, { qt, qcN, CN, qc1N, qc1Ncs: qc1NcsGrezzo }, avvisi);
     if (CN >= 1.7 - 1e-12) avvisi.push(avviso('CN_LIMITATO', 'nota', 'CN limitato a 1,7 (σ\'v basso) [B&I 2014, pag. 10].'));
+
+    // CPTM: qc1Ncs corretto [Facciorusso et al. 2017, Eq. 2]; da qui in poi (Cσ, MSFmax, CRR)
+    // si usa il valore corretto, come nelle curve CRR corrette degli autori (Fig. 14b).
+    const qc1Ncs = cptm ? correggiQc1NcsCptm(qc1NcsGrezzo) : qc1NcsGrezzo;
+    if (cptm) {
+      avvisi.push(avviso('CPTM_CORREZIONE', 'nota',
+        'CPTM: qc1Ncs corretto con Facciorusso et al. (2017), Eq. 2: ' + numeroIt(qc1NcsGrezzo) + ' → ' + numeroIt(qc1Ncs) +
+        ' (σ ≈ ' + numeroIt(CORREZIONE_CPTM.sigmaQ) + '). Stima empirica tarata su 44 siti del Nord e Centro Italia e verificata sullo stesso dataset.'));
+      if (qc1NcsGrezzo < CORREZIONE_CPTM.qcIncrocio) {
+        avvisi.push(avviso('CPTM_NON_CAUTELATIVA', 'fuori_campo',
+          'CPTM: con qc1Ncs misurato < ' + numeroIt(CORREZIONE_CPTM.qcIncrocio) + ' la correzione aumenta la resistenza (non è a favore di sicurezza): si applica come pubblicata, il risultato va letto con cautela.'));
+      }
+      if (qc1NcsGrezzo < CORREZIONE_CPTM.qcTaraturaMin) {
+        avvisi.push(avviso('CPTM_FUORI_TARATURA', 'fuori_campo',
+          'CPTM: qc1Ncs misurato < ' + numeroIt(CORREZIONE_CPTM.qcTaraturaMin) + ': fuori dall\'intervallo dei dati di taratura della correzione (estrapolazione).'));
+      }
+    }
 
     const rd = BI.rd(z, Mw);
     const CSR = BI.csr(amax, sv, sve, rd);
-    // Cσ [B&I 2014, Eq. 2.16b, pag. 11]; qc1Ncs ≤ 211 equivale a Cσ ≤ 0,3
-    const Csigma = Math.min(1 / (37.3 - 8.27 * Math.pow(Math.min(qc1Ncs, 211), 0.264)), 0.3);
-    const Ksigma = BI.ksigma(Csigma, sve);
-    // [B&I 2014, Eq. 2.20 e 2.18, pag. 14]
-    const MSFmax = Math.min(1.09 + Math.pow(qc1Ncs / 180, 3), 2.2);
-    const MSF = BI.msf(Mw, MSFmax);
+    const { Csigma, Ksigma, MSFmax, MSF, poli, CRR75, CRR } = resistenzaBiCpt(qc1Ncs, sve, Mw);
 
-    // oltre il campo della correlazione per addensamento (scelta di LiquiSite, vedi sopra)
+    // oltre il campo della correlazione per addensamento (scelta di LiquiSite, vedi sopra).
+    // CPTM: confronto sul qc1Ncs corretto (specifica v1.1, P2); nessuna banda (P1); qc1Ncs misurato e Ic corretto riportati (P3).
+    const extraRis = cptm ? { ...extraCptm, qc1NcsMecc: qc1NcsGrezzo } : {};
     if (qc1Ncs > SOGLIE_ADDENSAMENTO_BI.qc1Ncs) return oltreCampoAddensamento(metodo, z, punto, 'qc1Ncs', qc1Ncs, SOGLIE_ADDENSAMENTO_BI.qc1Ncs, {
-      tipo, ar, qt, ...cls, FC, origineFC, IcSoglia, qcN, CN, qc1N, dqc1N: dq, qc1Ncs,
+      tipo, ar, qt, ...cls, ...extraRis, FC, origineFC, IcSoglia, qcN, CN, qc1N, dqc1N: dq, qc1Ncs,
       rd, CSR, Csigma, Ksigma, MSFmax, MSF, CSR75: CSR / (MSF * Ksigma), convergenza: it.convergenza, assunzioni, avvisi });
 
-    // [B&I 2014, Eq. 2.24, pag. 17]
-    const q = qc1Ncs;
-    const poli = q / 113 + Math.pow(q / 1000, 2) - Math.pow(q / 140, 3) + Math.pow(q / 137, 4);
-    const CRR75 = Math.exp(poli - 2.80);
-    const CRR = CRR75 * MSF * Ksigma;
     const FS = CRR / CSR;
     const CSR75 = CSR / (MSF * Ksigma);
-    // PL condizionata [B&I 2014, Eq. 5.26, pag. 78]: Co = 2,60, σlnR = 0,20
-    const PL = Phi(-(poli - 2.60 - Math.log(CSR75)) / 0.20);
+    // PL condizionata [B&I 2014, Eq. 5.26, pag. 78]: Co = 2,60, σlnR = 0,20.
+    // CPTM: non calcolata, perché non include l'incertezza della correzione (σ ≈ 10 su qc1Ncs).
+    const PL = cptm ? null : Phi(-(poli - 2.60 - Math.log(CSR75)) / 0.20);
+    const chiavi = ['qt', 'Ic', 'qc1N', 'qc1Ncs', 'rd', 'CSR', 'Ksigma', 'MSF', 'CRR75', 'CRR', 'FS', 'PL'];
+    if (cptm) {
+      // Banda ±1σ (specifica v1.1, B): qc1Ncs corretto ∓ σ, poi ricalcolo a cascata di Cσ/Kσ, MSFmax/MSF,
+      // CRR7,5 e CRR con lo stesso CSR; mai una variazione diretta del FS. Effetto della sola correzione
+      // CPTM, non un intervallo di confidenza del FS; propagazione al singolo FS scelta da LiquiSite.
+      // FS(+1σ) «oltre il campo» se qc1Ncs + σ supera la soglia di addensamento.
+      const s = CORREZIONE_CPTM.sigmaQ;
+      extraRis.FSmeno1s = resistenzaBiCpt(qc1Ncs - s, sve, Mw).CRR / CSR;
+      extraRis.FSpiu1sOltre = qc1Ncs + s > SOGLIE_ADDENSAMENTO_BI.qc1Ncs;
+      extraRis.FSpiu1s = extraRis.FSpiu1sOltre ? null : resistenzaBiCpt(qc1Ncs + s, sve, Mw).CRR / CSR;
+      chiavi.push('IcCorretto', 'qc1NcsMecc', 'FSmeno1s', 'FSpiu1s');
+    }
 
     return chiudi({
       metodo, z, stato: STATI.CALCOLATO, tipo, ar,
-      qt, ...cls, FC, origineFC, IcSoglia, qcN, CN, qc1N, dqc1N: dq, qc1Ncs,
+      qt, ...cls, ...extraRis, FC, origineFC, IcSoglia, qcN, CN, qc1N, dqc1N: dq, qc1Ncs,
       rd, CSR, Csigma, Ksigma, MSFmax, MSF, CSR75, CRR75, CRR, FS, PL,
       convergenza: it.convergenza, assunzioni, avvisi
-    }, ['qt', 'Ic', 'qc1N', 'qc1Ncs', 'rd', 'CSR', 'Ksigma', 'MSF', 'CRR75', 'CRR', 'FS', 'PL'], punto);
+    }, chiavi, punto);
+  }
+
+  /**
+   * Resistenza da qc1Ncs con B&I 2014: Cσ [Eq. 2.16b, pag. 11; qc1Ncs ≤ 211 equivale a Cσ ≤ 0,3],
+   * Kσ [Eq. 2.16a], MSFmax e MSF [Eq. 2.20 e 2.18, pag. 14], CRR7,5 [Eq. 2.24, pag. 17].
+   * Usata per il valore centrale e, con la CPTM, per la banda ±1σ.
+   */
+  function resistenzaBiCpt(qc1Ncs, sve, Mw) {
+    const Csigma = Math.min(1 / (37.3 - 8.27 * Math.pow(Math.min(qc1Ncs, 211), 0.264)), 0.3);
+    const Ksigma = BI.ksigma(Csigma, sve);
+    const MSFmax = Math.min(1.09 + Math.pow(qc1Ncs / 180, 3), 2.2);
+    const MSF = BI.msf(Mw, MSFmax);
+    const q = qc1Ncs;
+    const poli = q / 113 + Math.pow(q / 1000, 2) - Math.pow(q / 140, 3) + Math.pow(q / 137, 4);
+    const CRR75 = Math.exp(poli - 2.80);
+    return { Csigma, Ksigma, MSFmax, MSF, poli, CRR75, CRR: CRR75 * MSF * Ksigma };
   }
 
   // ---------------------------------------------------------------------------
@@ -1109,7 +1190,7 @@
   }
 
   return {
-    VERSIONE_MOTORE, GAMMA_W, STATI, Z_MAX_APP, TIPI_CPT, SOGLIE_ADDENSAMENTO_BI, SOGLIA_ADDENSAMENTO_KAYEN,
+    VERSIONE_MOTORE, GAMMA_W, STATI, Z_MAX_APP, TIPI_CPT, SOGLIE_ADDENSAMENTO_BI, SOGLIA_ADDENSAMENTO_KAYEN, CORREZIONE_CPTM, correggiQc1NcsCptm,
     Phi, PhiInv, tensioni,
     bi2014Spt, bi2014Cpt, cetin2018Spt, kayen2013Vs,
     rdCetin, crCetin, crIdrissBoulanger2010, icRobertsonWride, avvisiProfondita, avvisiProfonditaBI,
