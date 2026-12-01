@@ -238,6 +238,50 @@
   }
 
   /**
+   * Copia di stratigrafia, falda ed esclusioni da uno scenario a un altro (v1.0.2), solo su azione esplicita.
+   * Copia: strati (con id nuovi ed esclusioni motivate D3), falda di verifica, dati della verifica preliminare
+   * (dati di sito e voci degli strati, ricollegate agli id nuovi; le voci senza strato corrispondente non si
+   * copiano). Non copia metodo, Mw, a_max e provenienza, opzioni, FS di riferimento, note. Aggiunge in fondo
+   * alle note della destinazione la riga di copia. È un'istantanea: nessun collegamento tra i due scenari.
+   * Il risultato già calcolato della destinazione va dichiarato non aggiornato dall'interfaccia.
+   * Restituisce { sostituiti }: numero di strati della destinazione sostituiti.
+   */
+  function copiaDatiSito(sorgente, destinazione, data = new Date()) {
+    if (!sorgente || !destinazione) throw new Error('scenario sorgente o di destinazione mancante');
+    if (sorgente === destinazione || sorgente.id === destinazione.id) throw new Error('lo scenario di destinazione coincide con la sorgente');
+    const strati = Array.isArray(sorgente.strati) ? sorgente.strati : [];
+    const e = sorgente.esclusione && typeof sorgente.esclusione === 'object' ? sorgente.esclusione : {};
+    const voci = Array.isArray(e.strati) ? e.strati : [];
+    // voce di uno strato: per id stabile, altrimenti per quote tra le voci senza stratoId (come app/esclusione.js)
+    const voceDi = (s) => voci.find(v => v && v.stratoId && v.stratoId === s.id)
+      || voci.find(v => v && !v.stratoId && Math.abs(v.da - s.da) < 1e-6 && Math.abs(v.a - s.a) < 1e-6) || null;
+    const nuoviStrati = [], nuoveVoci = [];
+    for (const s of strati) {
+      const { id, ...resto } = copia(s);
+      const nuovo = { id: nuovoId('strato'), ...resto };
+      nuoviStrati.push(nuovo);
+      const v = voceDi(s);
+      if (v) { const { stratoId, ...dati } = copia(v); nuoveVoci.push({ stratoId: nuovo.id, ...dati }); }
+    }
+    const sostituiti = Array.isArray(destinazione.strati) ? destinazione.strati.length : 0;
+    destinazione.strati = nuoviStrati;
+    destinazione.zFalda = sorgente.zFalda === undefined ? null : sorgente.zFalda;
+    const vuota = esclusioneVuota();
+    destinazione.esclusione = {
+      faldaMediaStagionale: e.faldaMediaStagionale === undefined ? vuota.faldaMediaStagionale : e.faldaMediaStagionale,
+      pcSubOrizzontale: e.pcSubOrizzontale === undefined ? vuota.pcSubOrizzontale : e.pcSubOrizzontale,
+      fondazioniSuperficiali: e.fondazioniSuperficiali === undefined ? vuota.fondazioniSuperficiali : e.fondazioniSuperficiali,
+      strati: nuoveVoci
+    };
+    const dd = (n) => String(n).padStart(2, '0');
+    const riga = 'Stratigrafia, falda ed esclusioni copiate dallo scenario «' + sorgente.nome + '» il ' +
+      dd(data.getDate()) + '/' + dd(data.getMonth() + 1) + '/' + data.getFullYear() + '.';
+    const note = typeof destinazione.note === 'string' ? destinazione.note.replace(/\s+$/, '') : '';
+    destinazione.note = note ? note + '\n' + riga : riga;
+    return { sostituiti };
+  }
+
+  /**
    * Converte i dati della prova nelle unità interne del motore.
    * Restituisce righe { indice, z, qc, fs, u2, N, Vs, FC } con null per i dati mancanti.
    */
@@ -600,7 +644,7 @@
 
   return {
     VERSIONE_APP, FORMATO, VERSIONE_FORMATO, FS_RIFERIMENTO, TIPI_PROVA, METODI_PER_TIPO, NOMI_METODI, UNITA, ETICHETTE_COLONNE, COLORI_SCENARI,
-    nuovoId, nuovaProva, nuovoScenario, allineaStrati, esclusioneVuota, magnitudoVuota, ORIGINI_MW, nuovoProgetto, duplicaScenario, copia,
+    nuovoId, nuovaProva, nuovoScenario, allineaStrati, esclusioneVuota, magnitudoVuota, ORIGINI_MW, nuovoProgetto, duplicaScenario, copiaDatiSito, copia,
     ORIGINI_AMAX, STATI_LIMITE_AMAX, MAX_TESTO_AMAX, NOMI_ORIGINI_AMAX, NOMI_CAMPI_AMAX, amaxMetaVuoti, provenienzaAmax,
     datiInterni, firmaInput, firmaRapporto, firmaBreve, sha256, validaProgetto, apriProgetto, salvaProgetto, parametriPredefiniti, unitaPredefinite
   };
