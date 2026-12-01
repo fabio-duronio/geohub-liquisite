@@ -92,6 +92,8 @@ Ogni lettura della prova segue queste regole:
 
 Le profondità non indagate non generano righe: il riepilogo distingue profondità indagata ed estensione analizzata. Un intervallo non calcolato non è mai trattato come sicuro.
 
+Con le CPT, un punto con f_s = 0 kPa resta non calcolato: I_c non è calcolabile e nessuna soglia minima di F_r è applicata, perché non ha fonte. I punti sotto falda in questa condizione sono contati e messi in evidenza sotto il FS minimo, che non li comprende. Lo stesso dato compare in stampa (riga dopo «FS minimo calcolato», «nessuno» se non ce ne sono) e nel CSV (riga `# Punti con fs = 0 kPa non calcolati`). Se i punti non sono contigui, gli intervalli di profondità sono riportati separati. I punti sopra falda non sono contati: non avrebbero comunque un FS.
+
 ## Grafici
 
 - **Disposizione**: profondità crescente verso il basso, stessa scala in tutti i pannelli; falda tratteggiata in blu, limiti degli strati in grigio.
