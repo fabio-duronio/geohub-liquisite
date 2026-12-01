@@ -2,7 +2,7 @@
 /*
  * verifica_formato.mjs — formato del file di progetto e struttura del CSV (v1.0.2, punti 1 e 2 della specifica).
  *
- * versioneFormato 2: il writer scrive sempre 2; i file 1 si aprono come sono; un formato più recente si
+ * versioneFormato 3 (v1.1, specifica P5; prima 2): il writer scrive sempre 3; i file 1 e 2 si aprono come sono; un formato più recente si
  * rifiuta con «aggiorna l'app». CSV: seconda riga `# schema_version;2`, nessuna riga persa, regola in docs/sviluppo.md.
  *
  * Uso:   node verifiche/verifica_formato.mjs [--verbose]
@@ -29,23 +29,26 @@ const pr = E.progettoEsempio();
 const salvato = JSON.parse(P.salvaProgetto(pr));
 
 // --- file di progetto
-check('versione del formato corrente', P.VERSIONE_FORMATO, 2);
-check('il progetto nuovo dichiara il formato 2', P.apriProgetto(P.salvaProgetto(pr)).progetto.versioneFormato, 2);
-check('il file salvato dall\'esempio dichiara il formato 2', salvato.versioneFormato, 2);
+check('versione del formato corrente', P.VERSIONE_FORMATO, 3);
+check('il progetto nuovo dichiara il formato 3', P.apriProgetto(P.salvaProgetto(pr)).progetto.versioneFormato, 3);
+check('il file salvato dall\'esempio dichiara il formato 3', salvato.versioneFormato, 3);
 
 const v1 = { ...salvato, versioneFormato: 1 };
 const aperto1 = P.apriProgetto(JSON.stringify(v1));
 check('file formato 1: si apre', aperto1.ok, true);
 check('file formato 1: nessun errore', aperto1.errori || [], []);
 check('file formato 1: input identici', canon({ ...aperto1.progetto, versioneFormato: 0, risultati: undefined }), canon({ ...pr, versioneFormato: 0, risultati: undefined }));
-check('file formato 1: al nuovo salvataggio diventa formato 2', JSON.parse(P.salvaProgetto(aperto1.progetto)).versioneFormato, 2);
+check('file formato 1: al nuovo salvataggio diventa formato 3', JSON.parse(P.salvaProgetto(aperto1.progetto)).versioneFormato, 3);
 
 const aperto2 = P.apriProgetto(JSON.stringify({ ...salvato, versioneFormato: 2 }));
 check('file formato 2: si apre', aperto2.ok, true);
+check('file formato 2: al nuovo salvataggio diventa formato 3', JSON.parse(P.salvaProgetto(aperto2.progetto)).versioneFormato, 3);
 const aperto3 = P.apriProgetto(JSON.stringify({ ...salvato, versioneFormato: 3 }));
-check('file formato 3: rifiutato', aperto3.ok, false);
-check('file formato 3: messaggio «aggiorna l\'app» con i formati', aperto3.errori.some(e => /aggiorna l'app \(formato 3, questa versione legge fino al formato 2/.test(e.motivo)), true);
-check('file formato 3: nessun progetto restituito', aperto3.progetto === undefined || aperto3.progetto === null, true);
+check('file formato 3: si apre', aperto3.ok, true);
+const aperto4 = P.apriProgetto(JSON.stringify({ ...salvato, versioneFormato: 4 }));
+check('file formato 4: rifiutato', aperto4.ok, false);
+check('file formato 4: messaggio «aggiorna l\'app» con i formati', aperto4.errori.some(e => /aggiorna l'app \(formato 4, questa versione legge fino al formato 3/.test(e.motivo)), true);
+check('file formato 4: nessun progetto restituito', aperto4.progetto === undefined || aperto4.progetto === null, true);
 for (const v of [0, '2', 1.5, null, 99]) {
   const e = P.apriProgetto(JSON.stringify({ ...salvato, versioneFormato: v }));
   check('versioneFormato ' + JSON.stringify(v) + ': rifiutato', e.ok, false);
@@ -75,7 +78,7 @@ check('CSV: la tabella dei risultati è ancora presente', righe.some(x => x.star
 // --- regola scritta
 const sviluppo = fs.readFileSync(new URL('../docs/sviluppo.md', import.meta.url), 'utf8');
 check('docs/sviluppo.md: regola dello schema del CSV', /schema_version/.test(sviluppo) && /solo in coda/.test(sviluppo), true);
-check('docs/sviluppo.md: formato del progetto 2', /versioneFormato` 2/.test(sviluppo), true);
+check('docs/sviluppo.md: formato del progetto 3', /versioneFormato` 3/.test(sviluppo), true);
 
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');
 process.exit(ko ? 1 : 0);

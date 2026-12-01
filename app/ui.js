@@ -154,6 +154,8 @@
       h += '<div class="field"><label for="pvAr">Rapporto d\'area a<sub>r</sub></label><input type="text" inputmode="decimal" step="0.01" id="pvAr" value="' + esc(par.ar ?? '') + '"><div class="hint">Vuoto: il motore usa 0,8 e lo segnala come assunzione.</div></div>';
     } else if (pv.tipo === 'CPTE') {
       h += '<div class="hint" style="margin-bottom:10px;">CPT a punta elettrica senza misura di u: q<sub>t</sub> = q<sub>c</sub> (assunzione dichiarata nei risultati).</div>';
+    } else if (pv.tipo === 'CPTM') {
+      h += '<div class="hint" style="margin-bottom:10px;">CPT a punta meccanica: q<sub>t</sub> = q<sub>c</sub>; q<sub>c</sub> e f<sub>s</sub> alla stessa quota, senza traslazioni né correzioni per peso delle aste o C<sub>t</sub>. q<sub>c1Ncs</sub> e soglia di I<sub>c</sub> sono corretti con Facciorusso et al. (2017): stima empirica, incertezza circa ±10 su q<sub>c1Ncs</sub>. PL non calcolata; criterio 3 non valutato. Banda ±1σ sul FS: ' + esc(F.DICITURA_BANDA_CPTM) + '.</div>';
     }
     h += '<div class="group-label">Unità dichiarate</div><div class="field-row">' + pv.colonne.map(c => {
       const opz = Object.keys(P.UNITA[c].fattori);
@@ -612,7 +614,7 @@
   const COL = { ink: '#111827', blu: '#1e4e8c', grigio: '#5f6b7a', bruno: '#9a4410', verde: '#1f6b45', viola: '#6b3fa0' };
 
   function catalogoPannelli(pv, sc, r) {
-    const cpt = pv.tipo === 'CPTE' || pv.tipo === 'CPTU', spt = pv.tipo === 'SPT';
+    const cpt = pv.tipo === 'CPTE' || pv.tipo === 'CPTU' || pv.tipo === 'CPTM', spt = pv.tipo === 'SPT';
     const p = [];
     const s = (chiave, nome, colore, sorgente = 'valori', tratteggio = false) => ({ chiave, nome, colore, sorgente, tratteggio });
     if (cpt) {
@@ -631,7 +633,7 @@
     const crr = sc.metodo === 'kayen2013Vs' ? 'CRR15' : 'CRR';
     p.push({ id: 'csrcrr', titolo: 'Domanda e resistenza', etichettaX: 'CSR, CRR [–]', serie: [s('CSR', 'CSR (sito)', '#bd3c3c', 'valori', true), s(crr, sc.metodo === 'kayen2013Vs' ? 'CRR PL 15 % (sito)' : 'CRR (sito)', '#218273')], def: true, cifre: 3, xMin: 0, xMax: 1 });
     p.push({ id: 'FS', titolo: 'Fattore di sicurezza', etichettaX: 'FS [–]', serie: [s('FS', 'FS', COL.blu)], rif: [{ x: 1, etichetta: 'FS = 1' }].concat(F.fsRiferimento(sc) === null ? [] : [{ x: F.fsRiferimento(sc), etichetta: 'FS rif ' + fmt(F.fsRiferimento(sc)) }]), xMin: 0, xMax: 3, def: true, cifre: 2, nota: 'Rosso: FS < 1; ambra: FS tra 1 e il riferimento ' + fmt(F.fsRiferimento(sc)) + '; verde tenue: oltre. Confronto puntuale, non giudizio di sicurezza del sito.' });
-    if (sc.metodo !== 'bi2014Spt') p.push({ id: 'PL', titolo: 'Probabilità PL', etichettaX: 'PL [–]', serie: [s('PL', 'PL', COL.ink)], xMin: 0, xMax: 1, def: false, cifre: 3, nota: F.METODI[sc.metodo].notaPL });
+    if (sc.metodo !== 'bi2014Spt' && pv.tipo !== 'CPTM') p.push({ id: 'PL', titolo: 'Probabilità PL', etichettaX: 'PL [–]', serie: [s('PL', 'PL', COL.ink)], xMin: 0, xMax: 1, def: false, cifre: 3, nota: F.METODI[sc.metodo].notaPL });
     const ind = r && r.indiceIL;
     if (ind && ind.stato === 'calcolato') {
       const lo = ind.curva.map(c => ({ x: c.ILmin, y: c.z })), hi = ind.curva.map(c => ({ x: c.ILmax, y: c.z }));
@@ -817,8 +819,8 @@
     } else {
       const M = F.METODI[sc.metodo];
       let cols;
-      if (S.sottotab === 'intermedi') cols = ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'].concat(M.intermedie);
-      else cols = ['stato', 'letturaFS'].concat(M.finali, sc.metodo === 'bi2014Cpt' ? ['epsV'] : [], ['motivo']);
+      if (S.sottotab === 'intermedi') cols = ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'].concat(F.intermedieDi(sc.metodo, pv.tipo));
+      else cols = ['stato', 'letturaFS'].concat(pv.tipo === 'CPTM' && M.bandaCptm ? M.finali.flatMap(k => k === 'FS' ? ['FS'].concat(M.bandaCptm) : [k]) : M.finali, sc.metodo === 'bi2014Cpt' ? ['epsV'] : [], ['motivo']);
       h += '<div class="table-scroll"><table class="data-table"><thead><tr>' + intest('z') + cols.map(k => {
         if (k === 'letturaFS') return '<th scope="col">Lettura del modello<span class="u">FS rispetto a 1 e al riferimento</span></th>';
         if (k === 'stato') return '<th scope="col">stato<span class="u">&nbsp;</span></th>';
@@ -834,10 +836,12 @@
           if (k === 'origineFC') return '<td class="txt" style="min-width:120px;">' + esc(x.origineFC || '–') + '</td>';
           if (k === 'FC') return '<td>' + fmt(x.FC, 1) + '</td>';
           if (k.startsWith('t:')) return '<td>' + (x.tensioni ? fmt(x.tensioni[k.slice(2)], 1) : '–') + '</td>';
+          if (k === 'FSpiu1s' && x.valori && x.valori.FSpiu1sOltre) return '<td class="txt">oltre il campo</td>';
           const v = F.valoreRisultato(x, k);
           return '<td>' + fmt(v, (F.G[k] || {}).cifre ?? 3) + '</td>';
         }).join('') + '</tr>').join('') + '</tbody></table></div>';
-      h += '<div class="hint" style="margin-top:6px;">' + esc(M.notaFS) + ' ' + esc(M.notaPL) + ' «–» = non calcolato o non applicabile (mai zero).</div>';
+      h += '<div class="hint" style="margin-top:6px;">' + esc(M.notaFS) + ' ' + esc(pv.tipo === 'CPTM' ? F.NOTA_PL_CPTM : M.notaPL) + ' «–» = non calcolato o non applicabile (mai zero).' +
+        (pv.tipo === 'CPTM' && S.sottotab !== 'intermedi' ? ' FS −1σ e FS +1σ: ' + esc(F.DICITURA_BANDA_CPTM) + '; «oltre il campo» se q<sub>c1Ncs</sub> + 10 supera 211.' : '') + '</div>';
     }
     box.innerHTML = h;
     box.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { S.sottotab = b.dataset.sub; renderTabelle(); }));
@@ -1579,6 +1583,7 @@
     if (pv.tipo === 'SPT') parProva = 'CE ' + fmt(par.CE) + '; CB ' + fmt(par.CB) + '; ' + (par.senzaRivestimento ? 'campionatore senza rivestimento' : 'CS ' + fmt(par.CS)) + '; sporgenza aste ' + fmt(par.sporgenza) + ' m';
     else if (pv.tipo === 'CPTU') parProva = 'rapporto d\'area ar ' + (isNum(par.ar) ? fmt(par.ar) : 'non indicato (0,8 predefinito)');
     else if (pv.tipo === 'CPTE') parProva = 'qt = qc (nessuna misura di u)';
+    else if (pv.tipo === 'CPTM') parProva = 'punta meccanica: qt = qc; qc e fs alla stessa quota; qc1Ncs e soglia Ic corretti con Facciorusso, Madiai, Vannucchi (2017), Bull. Earthquake Eng. 15(9), Eq. 2 e 3 (σ circa 10 su qc1Ncs); PL non calcolata; criterio 3 non valutato';
     let opz = '';
     if (sc.metodo === 'bi2014Cpt') opz = 'soglia Ic ' + fmt(sc.opzioni.IcSoglia) + '; CFC ' + fmt(sc.opzioni.CFC);
     if (sc.metodo === 'cetin2018Spt' || sc.metodo === 'kayen2013Vs') opz = 'V*s,12 ' + fmt(sc.opzioni.Vs12, 0) + ' m/s';
@@ -1602,6 +1607,7 @@
       riga('Estensione analizzata', q.estensioneAnalizzata ? fmt(q.estensioneAnalizzata.da) + ' – ' + fmt(q.estensioneAnalizzata.a) + ' m' : '–') +
       riga('Punti calcolati', esc((q.conteggi.calcolato || 0) + ' su ' + q.punti)) +
       riga('FS minimo calcolato', q.fsMin ? fmt(q.fsMin.FS) + ' a z = ' + fmt(q.fsMin.z) + ' m' : '–') +
+      (q.fsMin && 'FSmeno1s' in q.fsMin ? riga('Banda ±1σ al FS minimo (CPT a punta meccanica)', esc(F.testoBandaFsMin(q.fsMin))) : '') +
       (q.fs0 ? riga('Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', esc(F.testoFs0(q.fs0))) : '') +
       riga('FS di riferimento', fmt(F.fsRiferimento(sc)) + ' · punti calcolati con FS < 1: ' + nFS(r, 1) + '; con FS < ' + fmt(F.fsRiferimento(sc)) + ': ' + nFS(r, F.fsRiferimento(sc))) +
       (r.cedimenti && r.cedimenti.stato === 'calcolato' ? riga('Cedimento post-sismico da CPT (Zhang et al. 2002, 0–20 m)', esc(testoCedimento(r.cedimenti)) + (r.cedimenti.completo ? '' : ' — copertura incompleta: contributo nullo nel valore inferiore, deformazione della curva limite ' + fmt(r.cedimenti.epsLimite, 2) + ' % nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)')) : '') +

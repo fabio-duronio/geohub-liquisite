@@ -50,7 +50,16 @@ Il FS deterministico = 1 corrisponde a P_L ≈ 16 % (pag. 78–80). Con I_c oltr
 
 **Oltre il campo della correlazione per addensamento** (audit v1.0.0, B1; scelta di LiquiSite approvata il 25/11/2026). Gli autori non fissano un limite superiore di validità delle curve del CRR (Eq. 2.24–2.25): oltre un certo addensamento l'esponenziale cresce senza limite (FS fino a 10²¹² e, al rifiuto, overflow numerico). Con q_c1Ncs > 211 (CPT) o (N₁)₆₀cs > 37 (SPT) il punto si dichiara non liquefacibile per addensamento: stato `non_applicabile`, codice `OLTRE_CAMPO_ADDENSAMENTO`, CRR, FS e P_L non calcolati; resistenza normalizzata e domanda sismica restano in tabella, nei grafici e nel criterio 3 della verifica preliminare. Indice IL: F = 0; cedimento: ε_v = 0; spessore riportato a parte. Le soglie sono i valori a cui gli autori limitano già C_σ ≤ 0,3 (Eq. 2.16b–c, pag. 11); alla soglia CRR7,5 = 3,72 (CPT) e 1,75 (SPT); nella banca dati CPT nessun caso con liquefazione supera q_c1Ncs ≈ 163 (Tab. 3.1). Non è un'esclusione ai sensi del §7.11.3.4.2.
 
-Tipo di prova: `CPTE` (punta elettrica senza misura di u, q_t = q_c) o `CPTU` (piezocono, u₂ obbligatoria; a_r = 0,8 se non indicato, segnalato come assunzione). La CPT a punta meccanica non è supportata (sottostima la suscettibilità: volume CNR-CentroMS 2024, pag. 27).
+Tipo di prova: `CPTE` (punta elettrica senza misura di u, q_t = q_c) o `CPTU` (piezocono, u₂ obbligatoria; a_r = 0,8 se non indicato, segnalato come assunzione). `CPTM` (punta meccanica, qt = qc): vedi la correzione di Facciorusso et al. (2017) qui sotto; senza correzione la CPT meccanica sottostima la suscettibilità (volume CNR-CentroMS 2024, pag. 27).
+
+**CPT a punta meccanica: correzione di Facciorusso, Madiai, Vannucchi (2017)** (Bull. Earthquake Eng. 15(9), 3505–3528, Eq. 2 e 3):
+
+- qc1Ncs,m(c) = 0,0260 · qc1Ncs,m^1,5611 + 49,6590 (σ = 10,00; R² = 0,8651), applicata a qc1Ncs calcolato con B&I 2014 dai dati meccanici grezzi (Ic non corretto nella stima di FC). CRR, Cσ e MSFmax usano il valore corretto.
+- Ic,m(c) = 0,9464 · Ic,m (σ = 0,3054; R² = 0,7829), usata solo per la soglia di Ic (con soglia 2,6, circa 2,747 sul valore misurato).
+- Sotto qc1Ncs,m ≈ 68,9 la correzione aumenta la resistenza (avviso «non cautelativa»); sotto 55 siamo fuori dai dati di taratura (avviso). PL non calcolata: non include l'incertezza della correzione.
+- Il paper non descrive attribuzione di fs, peso delle aste, Ct né il calcolo di qc1Ncs dalle prove meccaniche: le convenzioni sono dichiarate in `docs/app.md`.
+- Soglia di addensamento (qc1Ncs > 211, scelta di LiquiSite) confrontata con qc1Ncs corretto: con la CPTM il punto è oltre il campo solo per qc1Ncs misurato oltre circa 269.
+- **Banda ±1σ sul FS** (scelta di LiquiSite, non degli autori, che propagano l'incertezza solo sugli indici): qc1Ncs corretto ∓ 10 (σ dell'Eq. 2), poi ricalcolo a cascata di Cσ/Kσ, MSFmax/MSF, CRR7,5 e CRR con lo stesso CSR; mai una variazione diretta del FS. FS centrale, IL, cedimento ed esito non cambiano. FS(+1σ) «oltre il campo» se qc1Ncs + 10 supera 211; con qc1Ncs centrale oltre 211 il punto resta oltre il campo e non ha banda. Nessuna banda su Ic. Dicitura: «effetto di ±1σ della sola correzione CPTM; non è un intervallo di confidenza del FS».
 
 ## Cetin et al. (2018) — SPT
 

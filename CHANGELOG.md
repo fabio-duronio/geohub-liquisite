@@ -2,6 +2,19 @@
 
 La versione dell'app e quella del motore di calcolo sono distinte: l'app è indicata in alto e nel piè di pagina della stampa insieme al motore.
 
+## App 1.1.0 — 2026-12-01
+
+CPT a punta meccanica con la correzione di Facciorusso, Madiai, Vannucchi (2017). Motore di innesco 0.4.0 → 0.5.0 (nuovo tipo di prova CPTM); i risultati dei tipi CPTE, CPTU, SPT e Vs non cambiano. La firma degli input comprende la versione del motore: i risultati calcolati con la 1.0.2 risultano «non aggiornati» e vanno ricalcolati. Moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati. Controlli al rilascio: 1900 (1649 JavaScript + 251 nel browser), tutti superati.
+
+- **Tipo di prova CPTM**: qc1Ncs e soglia di Ic corretti (Eq. 2 e 3); avvisi sulla correzione, sulla taratura e sulla classificazione incerta; PL non calcolata; criterio 3 non valutato; colonne «qc1Ncs misurato» e «Ic corretto» nelle tabelle.
+- **Banda ±1σ sul FS** (solo CPTM): qc1Ncs corretto ∓ 10 con ricalcolo a cascata di Cσ/Kσ, MSFmax/MSF e CRR, CSR invariato; colonne «FS −1σ» e «FS +1σ» in tabella e CSV, riga al FS minimo in stampa, con la dicitura «effetto di ±1σ della sola correzione CPTM; non è un intervallo di confidenza del FS». FS(+1σ) «oltre il campo» se qc1Ncs + 10 supera 211. FS centrale, IL, cedimento ed esito invariati.
+- **Soglia di addensamento 211 sul qc1Ncs corretto** per la CPTM; i punti oltre il campo riportano qc1Ncs misurato e Ic corretto.
+- **Formato del progetto 3**: il writer scrive 3 (tipo CPTM); si leggono i formati 1–3. Una versione precedente che apre un file nuovo risponde «aggiorna l'app».
+- **CSV**: riga «# CPT a punta meccanica» ultima dell'intestazione e colonne «qc1Ncs misurato», «Ic corretto», «FS −1σ», «FS +1σ» in fondo alla tabella; `schema_version` resta 2.
+- **Guida all'importazione e documentazione** aggiornate: la CPT meccanica non è più «non supportata».
+- **Verifiche**: nuovi `verifica_cptm.mjs`, `verifica_cptm_banda.mjs` (scritta prima del codice: falliva sulla 1.0.2) e `verifica_cptm.py` (controllo indipendente); `verifica_formato.mjs` aggiornata al formato 3; aggiornato un controllo di `verifica_robustezza.mjs`.
+- **Versione**: app 1.1.0, motore 0.5.0 e parametri `?v=` di `index.html` portati a 1.1.0.
+
 ## App 1.0.2 — 2026-12-01
 
 Metadati di a_max, formato del progetto 2, «Applica Mw», copia dei dati di sito tra scenari, evidenza dei punti CPT con f_s = 0 e correzioni di interfaccia e testi (PR #28–#35). **Nessuna formula cambia e nessun risultato cambia**: motore di innesco (0.4.0) e modulo cedimenti (0.3.0) invariati; modulo IL 0.3.0 → 0.3.1 e modulo ZS9 1.2.0 → 1.2.1 solo nei testi. La firma degli input dipende solo dal motore: i risultati calcolati con la 1.0.1 restano «aggiornati». Cambia la firma del rapporto, che comprende le versioni dei moduli e, se compilata, la provenienza di a_max. Controlli al rilascio: 1754 (1526 JavaScript + 228 nel browser), tutti superati.

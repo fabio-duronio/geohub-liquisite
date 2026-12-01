@@ -141,9 +141,8 @@ Con le CPT, un punto con f_s = 0 kPa resta non calcolato: I_c non è calcolabile
 - **Profondità e prove.**
   - Profondità massima di calcolo: 20 m dal piano campagna.
   - Una prova per scenario; il confronto tra prove è solo per profondità.
-- **Prove non supportate nel calcolo**:
-  - CPT a punta meccanica: i metodi sono calibrati su punta elettrica e piezocono;
-  - prove DPSH: non esiste una conversione in SPT di validità generale.
+- **Prove non supportate nel calcolo**: prove DPSH (non esiste una conversione in SPT di validità generale).
+- **CPT a punta meccanica (CPTM).** Supportata con la correzione empirica di Facciorusso, Madiai e Vannucchi (2017, Bull. Earthquake Eng. 15(9), Eq. 2 e 3), tarata su 44 siti del Nord e Centro Italia e verificata sullo stesso dataset (nessuna validazione indipendente). Convenzioni dichiarate: qt = qc; qc e fs alla stessa quota, senza traslazioni; nessuna correzione per peso delle aste o Ct; nessuna correzione di profondità (le profondità nominali possono essere sovrastimate oltre 15 m). Incertezza circa ±10 su qc1Ncs e ±0,31 su Ic. PL non calcolata; criterio 3 della verifica preliminare non valutato; il cedimento di Zhang usa qc1Ncs corretto. Banda ±1σ sul FS in tabella, stampa (al punto del FS minimo) e CSV: effetto di ±1σ della sola correzione CPTM, non un intervallo di confidenza del FS; non entra in IL, cedimento ed esito; nessuna banda nei grafici. Avvisi: correzione non a favore di sicurezza per qc1Ncs misurato sotto circa 69, fuori taratura sotto 55, classificazione incerta se Ic corretto è entro ±0,31 dalla soglia. Dettagli in [Metodo di calcolo](metodo.md).
 - **Cedimento.** Solo con il metodo CPT, per piano campagna sub-orizzontale; nessuno spostamento laterale. L'indice LSN non è calcolato.
 - **Indice IL.** Riportato senza classi: le classi delle Linee guida LQ si applicano all'IL medio delle verticali di una zona (pag. 9, Tab. 2 e nota 2), non a una singola verticale; il giudizio resta del progettista.
 - **Limiti dei metodi, segnalati dagli avvisi** (non sono errori dell'app):
