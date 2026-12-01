@@ -31,7 +31,7 @@ Grandezza comune: CSR = 0,65 · (a_max/g) · (σ_v/σ'_v) · r_d, con a_max in s
 
 La relazione probabilistica da SPT degli stessi autori (Boulanger & Idriss 2012a) non è inclusa: per questo metodo la PL non è calcolata.
 
-## Boulanger & Idriss (2014) — CPT/CPTU (punta elettrica)
+## Boulanger & Idriss (2014) — CPT (punta elettrica, piezocono e punta meccanica)
 
 | Grandezza | Formula | Fonte |
 |---|---|---|
