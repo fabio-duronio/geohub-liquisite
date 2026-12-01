@@ -6,7 +6,7 @@
 
 ![LiquiSite](assets/og-image.png)
 
-Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle prove in sito (CPT/CPTU, SPT, misure di V_s) esegue la verifica preliminare di esclusione e la verifica a liquefazione con i metodi semplificati, secondo il **D.M. 17/01/2018 (NTC 2018)** e la **Circolare n. 7/2019**. Non richiede installazione né registrazione: i calcoli avvengono nel browser, i dati delle prove non vengono inviati a server e l'app non contatta servizi esterni: la libreria dei grafici (Chart.js) e i caratteri sono inclusi.
+Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle prove in sito (CPT/CPTU, CPT a punta meccanica, SPT, misure di V_s) esegue la verifica preliminare di esclusione e la verifica a liquefazione con i metodi semplificati, secondo il **D.M. 17/01/2018 (NTC 2018)** e la **Circolare n. 7/2019**. Non richiede installazione né registrazione: i calcoli avvengono nel browser, i dati delle prove non vengono inviati a server e l'app non contatta servizi esterni: la libreria dei grafici (Chart.js) e i caratteri sono inclusi.
 
 ## Cosa fa
 
@@ -18,11 +18,12 @@ Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle 
   | Prova | Metodo | Ruolo |
   |---|---|---|
   | CPT/CPTU | Boulanger & Idriss (2014) | principale |
+  | CPT a punta meccanica | Boulanger & Idriss (2014) con la correzione di Facciorusso et al. (2017) | principale, con banda ±1σ sul FS |
   | SPT | Boulanger & Idriss (2014) | principale o controllo |
   | SPT | Cetin et al. (2018) | principale o controllo |
   | V_s | Kayen et al. (2013) | solo confronto |
 
-  Sono riportate anche le grandezze intermedie (CSR, CRR, r_d, K_σ, MSF, resistenze normalizzate) e, dove il metodo la prevede, la probabilità di liquefazione P_L.
+  Sono riportate anche le grandezze intermedie (CSR, CRR, r_d, K_σ, MSF, resistenze normalizzate) e, dove il metodo la prevede, la probabilità di liquefazione P_L (non calcolata per la CPT a punta meccanica).
 - **FS di riferimento** scelto dal progettista: predefinito 1,25 (EN 1998-5, §4.1.4), mostrato nei grafici e nel riepilogo. Le NTC non fissano un valore minimo.
 - **Indice del potenziale di liquefazione IL** (Iwasaki, Tokida e Tatsuoka 1981, Eq. 5), senza classi. Se la verticale non è indagata per intero fino a 20 m, l'indice è dato come intervallo minimo–massimo: sono limiti convenzionali del modello, non un intervallo di confidenza.
 - **Cedimento post-sismico** da CPT, con le equazioni originali di Zhang et al. (2002). Anche qui i tratti non indagati sono dati come intervalli, cioè limiti convenzionali del modello e non massimi fisici garantiti.

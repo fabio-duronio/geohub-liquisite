@@ -3,8 +3,8 @@
 """
 verifica_cptm.py — controllo indipendente della CPT a punta meccanica (tipo CPTM, v1.1).
 
-Seconda implementazione, scritta dalla scheda del metodo (claude/liquisite-cpt-meccaniche-facciorusso-2016.md,
-Facciorusso, Madiai, Vannucchi 2017, Bull. Earthquake Eng. 15(9), Eq. 2 e 3) e dalle equazioni di
+Seconda implementazione, scritta dalle equazioni di Facciorusso, Madiai, Vannucchi (2017),
+Bull. Earthquake Eng. 15(9), Eq. 2 e 3, e da quelle di
 Boulanger & Idriss (2014), non dal codice JavaScript. Genera casi casuali, li fa calcolare al motore
 (motore/liquisite.js, via Node) e confronta: stato e codice, qc1Ncs misurato e corretto, Ic corretto,
 FS, banda ±1σ (specifica v1.1, B e P1–P2), PL assente e avvisi della CPTM.

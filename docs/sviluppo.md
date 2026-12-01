@@ -39,7 +39,8 @@ strumenti/
 verifiche/          script di controllo (vedi validazione.md) e dati del caso di riferimento
   esegui.mjs          esegue tutte le verifiche e riassume l'esito
   browser/            controllo nel browser con Playwright
-docs/               metodo, indici, cedimenti, uso, validazione, sviluppo
+  audit/              diagnosi che riproducono i rilievi dell'audit della 1.0.0 (docs/audit-liquisite-1.0.0.md)
+docs/               metodo, indici, cedimenti, uso, validazione, sviluppo, esiti dell'audit della 1.0.0
 .github/            modelli per le segnalazioni; workflow delle verifiche automatiche
 package.json        solo per le verifiche (Playwright); l'app non ha dipendenze
 README.md · CHANGELOG.md · LICENSE · NOTICE
