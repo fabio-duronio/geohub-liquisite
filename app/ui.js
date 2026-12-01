@@ -537,6 +537,8 @@
         kv('Estensione analizzata', q.estensioneAnalizzata ? fmt(q.estensioneAnalizzata.da, 1) + '–' + fmt(q.estensioneAnalizzata.a, 1) : '–', 'm', 'tra il primo e l\'ultimo punto calcolato') +
         kv('Punti calcolati', esc((q.conteggi.calcolato || 0) + ' / ' + q.punti), '', nNon ? esc(nNon) + ' non calcolati in ' + esc(q.intervalliNonCalcolati.length) + (q.intervalliNonCalcolati.length === 1 ? ' intervallo' : ' intervalli') : 'tutti calcolati') +
         kv('Avvisi', esc(q.avvisi.length), '', q.avvisi.length ? 'tipi di avviso: vedi «Avvisi e assunzioni»' : 'nessun avviso') + '</div>' +
+        (q.fs0 && q.fs0.n ? '<div class="alert alert-warn alert-fs0"><span class="alert-title">Punti con f<sub>s</sub> = 0 kPa non calcolati</span>' + esc(F.testoFs0(q.fs0)) +
+          '. I<sub>c</sub> non è calcolabile con f<sub>s</sub> = 0: il FS minimo non li comprende. Nessuna soglia minima di F<sub>r</sub> è applicata, perché non ha fonte.</div>' : '') +
         (F.statoFsRiferimento(sc).valido
           ? '<div class="hint">Il FS minimo non descrive da solo la risposta del sito: vedere profili, intervalli non calcolati e avvisi. FS di riferimento ' + fmt(F.fsRiferimento(sc)) + ' (EN 1998-5, § 4.1.4; le NTC 2018 non fissano un minimo e il margine è valutato e motivato dal progettista).</div>'
           : '<div class="alert alert-danger"><span class="alert-title">FS di riferimento da correggere</span>' + esc(F.statoFsRiferimento(sc).motivo) + '</div>');
@@ -1600,6 +1602,7 @@
       riga('Estensione analizzata', q.estensioneAnalizzata ? fmt(q.estensioneAnalizzata.da) + ' – ' + fmt(q.estensioneAnalizzata.a) + ' m' : '–') +
       riga('Punti calcolati', esc((q.conteggi.calcolato || 0) + ' su ' + q.punti)) +
       riga('FS minimo calcolato', q.fsMin ? fmt(q.fsMin.FS) + ' a z = ' + fmt(q.fsMin.z) + ' m' : '–') +
+      (q.fs0 ? riga('Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', esc(F.testoFs0(q.fs0))) : '') +
       riga('FS di riferimento', fmt(F.fsRiferimento(sc)) + ' · punti calcolati con FS < 1: ' + nFS(r, 1) + '; con FS < ' + fmt(F.fsRiferimento(sc)) + ': ' + nFS(r, F.fsRiferimento(sc))) +
       (r.cedimenti && r.cedimenti.stato === 'calcolato' ? riga('Cedimento post-sismico da CPT (Zhang et al. 2002, 0–20 m)', esc(testoCedimento(r.cedimenti)) + (r.cedimenti.completo ? '' : ' — copertura incompleta: contributo nullo nel valore inferiore, deformazione della curva limite ' + fmt(r.cedimenti.epsLimite, 2) + ' % nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)')) : '') +
       riga('Indice IL (Iwasaki, 0–20 m, senza classi)', r.indiceIL ? esc(testoIL(r.indiceIL)) + (r.indiceIL.stato === 'calcolato' && !r.indiceIL.completo ? ' — copertura incompleta: ' + fmt(r.indiceIL.spessori.ignoto, 2) + ' m senza risultato, con contributo nullo nel valore inferiore e contributo massimo del modello nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)' : '') : '–') +

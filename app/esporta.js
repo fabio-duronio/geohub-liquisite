@@ -79,6 +79,9 @@
     }
     // Riga nuova dello schema 2: in coda all'intestazione, perché la tabella resta l'ultimo blocco del file.
     riga(['# Provenienza di a_max', P.provenienzaAmax(scenario).testo]);
+    // D6, schema 2 (v1.0.2 non ancora rilasciata): solo con le CPT, sempre presente, anche con N = 0.
+    const fs0 = risultato.riepilogo && risultato.riepilogo.fs0;
+    if (fs0) riga(['# Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', fs0.n, 'intervalli', fs0.n ? F.testoFs0(fs0).replace(/^[^:]*: /, '') : 'nessuno']);
     riga(['# Dati della prova convertiti nelle unità interne; celle vuote = dato mancante o non calcolato']);
     const chiavi = ['z'].concat(colIn.map(c => 'in:' + c), ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'], M.intermedie, M.finali, scenario.metodo === 'bi2014Cpt' ? ['epsV'] : []);
     const intest = chiavi.map(k => {

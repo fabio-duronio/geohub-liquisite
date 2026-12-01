@@ -113,9 +113,10 @@ check('duplica scenario: metadati copiati e indipendenti', () => { const a = con
 console.log('8. CSV');
 const csv = (meta) => { const s = con(meta); return X.csvRisultati(pr, prova, s, F.calcolaScenario(prova, s, L), { decimale: '.', versioni: ver }).split('\r\n').filter(x => x !== ''); };
 const RIGA = '# Provenienza di a_max;';
-// La riga sta in coda all'intestazione: la tabella resta l'ultimo blocco del file.
-const diProvenienza = (r) => r[r.findIndex(x => x.includes('# Dati della prova')) - 1];
-check('CSV: la riga di provenienza è l\'ultima dell\'intestazione', () => diProvenienza(csv(completoBase)).startsWith(RIGA), true);
+// La riga sta in coda all'intestazione: la tabella resta l'ultimo blocco del file. Con le CPT (prova
+// dell'esempio) la segue soltanto la riga dei punti con fs = 0 kPa (D6, schema 2).
+const diProvenienza = (r) => r[r.findIndex(x => x.startsWith('# Punti con fs = 0 kPa')) - 1];
+check('CSV: la riga di provenienza è in coda all\'intestazione, seguita solo dalla riga fs = 0 (CPT)', () => { const r = csv(completoBase), i = r.findIndex(x => x.includes('# Dati della prova')); return [r[i - 2].startsWith(RIGA), r[i - 1].startsWith('# Punti con fs = 0 kPa')]; }, [true, true]);
 check('CSV: una sola riga di provenienza', () => csv(completoBase).filter(x => x.startsWith(RIGA)).length, 1);
 check('CSV senza metadati: origine non indicata', () => diProvenienza(csv(null)), RIGA + 'origine non indicata');
 check('CSV incompleto: provenienza non documentata', () => NON_DOC.test(diProvenienza(csv({ ...completoBase, SS: null }))), true);

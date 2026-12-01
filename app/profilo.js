@@ -455,6 +455,21 @@
       delete i.chiave; delete i.IcMin; delete i.IcMax;
     });
 
+    // D6: punti CPT sotto falda con fs = 0 kPa. Restano non calcolati (Ic non calcolabile, nessuna soglia di Fr
+    // senza fonte) e si mettono in evidenza; intervalli separati se i punti non sono contigui nella prova.
+    let fs0 = null;
+    if (scenario.metodo === 'bi2014Cpt') {
+      fs0 = { n: 0, intervalli: [] };
+      let aperto = null;
+      for (const r of righe) {
+        const zero = r.codice === 'IC_NON_CALCOLABILE' && r.ingresso && r.ingresso.fs === 0 && r.tensioni && r.tensioni.u > 0;
+        if (!zero) { aperto = null; continue; }
+        fs0.n++;
+        if (aperto) { aperto.a = r.z; aperto.n++; }
+        else { aperto = { da: r.z, a: r.z, n: 1 }; fs0.intervalli.push(aperto); }
+      }
+    }
+
     const avvisi = {};
     const assunzioni = {};
     for (const r of righe) {
@@ -474,11 +489,21 @@
       punti: righe.length,
       profonditaIndagata: zs.length ? { da: Math.min(...zs), a: Math.max(...zs) } : null,
       estensioneAnalizzata: calc.length ? { da: Math.min(...calc.map(r => r.z)), a: Math.max(...calc.map(r => r.z)) } : null,
-      conteggi, codici, fsMin, intervalliNonCalcolati: intervalli,
+      conteggi, codici, fsMin, fs0, intervalliNonCalcolati: intervalli,
       avvisi: Object.values(avvisi), assunzioni: Object.values(assunzioni).concat(assunzioniProfilo.map(a => ({ ...a, n: null }))),
       notaFS: METODI[scenario.metodo].notaFS, notaPL: METODI[scenario.metodo].notaPL,
       zCalcolate: calc.map(r => r.z)
     };
+  }
+
+  /** Testo dei punti con fs = 0 kPa (D6) per riepilogo, stampa e CSV: «nessuno» oppure gli intervalli, separati se non contigui. */
+  function testoFs0(fs0) {
+    if (!fs0 || !fs0.n) return 'nessuno';
+    const v = (z) => z.toFixed(2).replace('.', ',');
+    const pt = (n) => n + (n === 1 ? ' punto' : ' punti');
+    const k = fs0.intervalli.length;
+    const tratto = (i) => (i.n === 1 ? 'z = ' + v(i.da) + ' m' : v(i.da) + '–' + v(i.a) + ' m') + (k > 1 ? ' (' + pt(i.n) + ')' : '');
+    return pt(fs0.n) + ' sotto falda' + (k > 1 ? ' in ' + k + ' intervalli non contigui' : '') + ': ' + fs0.intervalli.map(tratto).join('; ');
   }
 
   /**
@@ -555,5 +580,5 @@
     return r.valori ? r.valori[chiave] : null;
   }
 
-  return { G, METODI, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, confrontaDominio, serie, stratoA, valoreRisultato, puntiPerIL };
+  return { G, METODI, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, testoFs0, confrontaDominio, serie, stratoA, valoreRisultato, puntiPerIL };
 });
