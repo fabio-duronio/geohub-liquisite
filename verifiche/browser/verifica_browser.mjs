@@ -18,6 +18,7 @@ const E = require('../../app/esempio.js');
 const RADICE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BASE = 'http://liquisite.test/';
 const TIPI = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const CHROME = ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
 const PAYLOAD = '"><img src=x onerror="globalThis.__liquiXSS=1">';
 
 let ok = 0, ko = 0;
@@ -26,7 +27,8 @@ const check = (nome, ottenuto, atteso) => {
   if (a === b) ok++; else { ko++; console.log('  ERRORE ' + nome + ': ' + a + ' (atteso ' + b + ')'); }
 };
 
-const browser = await chromium.launch();
+let browser;
+try { browser = await chromium.launch(); } catch (e) { if (!CHROME) throw e; browser = await chromium.launch({ executablePath: CHROME }); }
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
 const erroriJS = [], dialoghi = [], esterne = [], csp = [];
 page.on('pageerror', e => erroriJS.push(e.message));
@@ -238,7 +240,8 @@ console.log('4c. Magnitudo Mw dalle zone ZS9: coordinate, proposta, motivazione,
   check('stampa: nessun LSN (escluso dalla 1.0)', /LSN/.test(stampa), false);
   // Pescara: sito esterno, tabella completa in app e in stampa; lo scenario la segue solo se seguiva la proposta
   await coordinate('42,4618', '14,2161');
-  check('coordinate cambiate: Mw scelta dal geologo invariata', await scen(), { Mw: 6.8, origine: 'zs9' });
+  // dalla 1.1.1 una Mw scritta a mano diversa dalla proposta porta l'origine a «manuale»
+  check('coordinate cambiate: Mw scelta dal geologo invariata', await scen(), { Mw: 6.8, origine: 'manuale' });
   await page.click('#tab-magnitudo'); await page.waitForTimeout(300);
   check('scheda Magnitudo: tabella delle 36 zone', await page.locator('#pan-magnitudo table.zs9-tab tbody tr').count(), 36);
   check('scheda Magnitudo: zone escluse e selezionate', await page.evaluate(() => { const t = document.querySelector('#pan-magnitudo table.zs9-tab').innerText; return /esclusa/.test(t) && document.querySelectorAll('#pan-magnitudo tr.zs9-mw').length; }), 2);

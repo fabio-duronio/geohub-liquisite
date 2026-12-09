@@ -66,8 +66,8 @@ In «Progetto» un campo raccoglie le segnalazioni del geologo sulle distanze e 
   - *Cedimenti*: FS, deformazione volumetrica, cedimento cumulato.
 
   Per le CPT c'è anche la carta di comportamento del terreno (Q–F, zone 2–7 da Ic secondo Robertson & Wride 1998). Le tavole si possono personalizzare. Un clic su un punto seleziona la stessa profondità in tutti i pannelli e nella tabella.
-- **Tabelle**: tutte le grandezze, riga per riga, con stato, motivo e lettura del FS rispetto a 1 e al FS di riferimento.
-- **Confronto**: fino a 3 scenari, anche su prove diverse (confronto per profondità dal piano campagna). L'app segnala:
+- **Tabelle**: tutte le grandezze, riga per riga, con stato, motivo e lettura del FS rispetto a 1 e al FS di riferimento. Un filtro a video mostra solo le righe con FS < 1, FS sotto il riferimento o non calcolate, ed eventualmente un intervallo di profondità; CSV e stampa restano completi.
+- **Confronto**: fino a 6 scenari (oltre i 4 colori le serie si distinguono per simbolo e tratteggio), anche su prove diverse (confronto per profondità dal piano campagna). L'app segnala:
   - scenari non aggiornati;
   - metodi con basi di FS e P_L diverse, elencando solo quelle dei metodi presenti;
   - tra scenari della stessa prova, profondità calcolate in uno scenario e non nell'altro (per esempio per una falda diversa), con il nome dello scenario. Tra prove diverse le profondità non coincidono per costruzione e vale l'avviso sulle prove diverse.

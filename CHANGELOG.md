@@ -2,6 +2,21 @@
 
 La versione dell'app e quella del motore di calcolo sono distinte: l'app è indicata in alto e nel piè di pagina della stampa insieme al motore.
 
+## App 1.1.1 — 2026-12-09
+
+Correzioni e rifiniture di interfaccia. **Nessuna formula cambia e nessun risultato cambia**: motore di innesco (0.5.0), moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati; la firma degli input non cambia, i risultati calcolati con la 1.1.0 restano «aggiornati». Formato del progetto (3) e `schema_version` del CSV (2) invariati. Controlli al rilascio: 1932 (1653 JavaScript + 279 nel browser), tutti superati.
+
+- **Origine della M_w**: se con origine «proposta dalle zone ZS9» si scrive a mano una M_w diversa dalla proposta, l'origine passa a «Inserimento manuale» (prima restava «proposta ZS9» con un altro valore). La motivazione resta obbligatoria.
+- **Provenienza di a_max in stampa e CSV**: cifre decimali minime (a_g/g 3, S_S e S_T 2), con zeri finali e senza togliere cifre inserite (es. «ag 0,200 g; SS 1,30; ST 1,00»).
+- **Pannello Scenario**: a_max, spiegazione e provenienza nello stesso blocco, nell'ordine valore → origine → dati dell'origine a coppie (stato limite e T_R; S_S e S_T; app e versione) → nota.
+- **Nota su FC**: FC è il passante al setaccio da 0,075 mm; se il certificato riporta il passante a un altro diametro (per esempio 0,063 mm) va letto sulla curva a 0,075 mm. Nel pannello Stratigrafia, nella guida all'importazione e in stampa sotto la tabella degli strati.
+- **Confronto** fino a 6 scenari (prima 3): oltre i 4 colori le serie si distinguono per simbolo e tratteggio.
+- **Filtro in «Tabelle»**: righe con FS < 1, FS sotto il riferimento o non calcolate, ed eventualmente un intervallo di profondità; solo a video, non salvato nel progetto; CSV e stampa restano completi.
+- **Barra delle schede su schermo stretto**: sotto 720 px le schede vanno a capo invece di scorrere nascoste.
+- **Intestazioni HTTP** (audit §4 punto 12): controllate sul sito pubblicato e documentate in `docs/sviluppo.md`; aggiunto `<meta name="referrer" content="no-referrer">`.
+- **Verifiche**: nuovo, nel browser, `verifica_rifiniture.mjs` (23 controlli, 18 falliscono sulla 1.1.0); `verifica_amax.mjs` (4 nuovi controlli, 3 falliscono sulla 1.1.0, e testi attesi con gli zeri finali) e, nel browser, `verifica_applica_mw.mjs` (5 nuovi controlli sulla M_w scritta a mano); in `verifica_browser.mjs` il controllo dell'origine dopo una M_w scritta a mano segue il nuovo comportamento e Chromium ha il percorso alternativo degli altri test nel browser.
+- **Versione**: app 1.1.1 e parametri `?v=` di `index.html` portati a 1.1.1.
+
 ## App 1.1.0 — 2026-12-01
 
 CPT a punta meccanica con la correzione di Facciorusso, Madiai, Vannucchi (2017). Motore di innesco 0.4.0 → 0.5.0 (nuovo tipo di prova CPTM); i risultati dei tipi CPTE, CPTU, SPT e Vs non cambiano. La firma degli input comprende la versione del motore: i risultati calcolati con la 1.0.2 risultano «non aggiornati» e vanno ricalcolati. Moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati. Controlli al rilascio: 1900 (1649 JavaScript + 251 nel browser), tutti superati.

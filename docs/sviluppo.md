@@ -76,6 +76,19 @@ SHA-256 di `chart.umd.js`: `fed6a739f8d0f0687174de6cd14745fc0fc7809144ab113d2290
 
 La CSP è una difesa aggiuntiva: la protezione principale resta la validazione del file e l'escape dei valori.
 
+**Intestazioni HTTP del sito pubblicato** (controllate online su GitHub Pages con la 1.1.0, file `index.html`, `app/ui.js`, `css/liquisite.css`):
+
+| Intestazione | Valore servito | Effetto per LiquiSite |
+|---|---|---|
+| HTTPS e `Strict-Transport-Security` | presente, `max-age=31556952` | il sito si apre solo in HTTPS |
+| `Content-Type` | `text/html`, `application/javascript`, `text/css`, con `charset=utf-8` | tipi corretti |
+| `Cache-Control` | `max-age=600` | dopo una pubblicazione i browser possono usare per circa 10 minuti la copia precedente; il parametro `?v=` evita copie miste tra file |
+| `Access-Control-Allow-Origin` | `*` | nessun effetto: il sito non ha dati privati né cookie |
+| `Content-Security-Policy` | assente come intestazione | la CSP arriva dal `<meta>` di `index.html` |
+| `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` | assenti | GitHub Pages non permette intestazioni personalizzate |
+
+Limiti che ne derivano: senza `frame-ancestors` (non valido nel `<meta>`) e senza `X-Frame-Options` la pagina può essere incorniciata da un altro sito; i dati restano comunque nel browser di chi usa l'app. Il riferimento della pagina di origine verso i link esterni è tolto con `<meta name="referrer" content="no-referrer">`. Un'intestazione mancante si può aggiungere solo pubblicando l'app su un servizio che permetta intestazioni proprie.
+
 **Pubblicazione**: la cartella si pubblica così com'è su GitHub Pages (branch `main`, radice). Quando cambia un file statico, aggiorna il parametro `?v=` dei riferimenti in `index.html`, così i browser non usano copie vecchie in cache.
 
 **Versioni**: la versione dell'app (`VERSIONE_APP` in `app/progetto.js`) e quella del motore (`VERSIONE_MOTORE` in `motore/liquisite.js`) sono distinte. La versione del motore entra nella firma degli input: se cambia, i risultati salvati diventano «non aggiornati».

@@ -81,7 +81,7 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | `verifica_grafici.mjs` | etichette dei grafici su contesto simulato: «falda» a destra, riferimenti FS ravvicinati su lati opposti, nomi delle classi granulometriche su fondo bianco (audit §4 punto 10) | 8 |
 | `verifica_versioni.mjs` | parametro `?v=` dei file in `index.html` uguale alla versione dell'app (Chart.js: la propria), per evitare copie vecchie in cache | 23 |
 | `verifica_formato.mjs` | formato del progetto 3 (v1.1; formato 2 nella v1.0.2): scrittura sempre in formato 3, file di formato 1 e 2 aperti e convertiti al salvataggio, formato più recente rifiutato; riga `# schema_version;2` del CSV | 38 |
-| `verifica_amax.mjs` | provenienza di a_max: campi obbligatori per origine, «provenienza non documentata», validazione del file, stampa e CSV, firma del rapporto (v1.0.2) | 107 |
+| `verifica_amax.mjs` | provenienza di a_max: campi obbligatori per origine, «provenienza non documentata», validazione del file, stampa e CSV, firma del rapporto (v1.0.2); cifre decimali minime nel testo della provenienza (1.1.1) | 111 |
 | `verifica_copia_scenari.mjs` | copia di stratigrafia, falda, esclusioni e dati della verifica preliminare tra scenari: copia completa e indipendente, dati propri della destinazione intatti, nota di copia (v1.0.2) | 31 |
 | `verifica_fs_zero.mjs` | punti CPT con f_s = 0 kPa: non calcolati, contati solo sotto falda, intervalli separati, riga del CSV (D6, v1.0.2) | 19 |
 | `verifica_cptm.mjs` | CPT a punta meccanica: Eq. 2 di Facciorusso et al. (2017) su valori calcolati a parte, soglia di Ic sul valore corretto (scansione), avvisi di non cautela, fuori taratura e classificazione incerta, PL non calcolata, dati d'ingresso, profilo, CSV, criterio 3 non valutato (v1.1) | 53 |
@@ -99,10 +99,11 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | `browser/verifica_flusso.mjs` | nel browser: «Demo sintetica» calcola, scenari dell'esempio calcolati all'apertura, dialogo che si chiude dopo «Salva la prova» con «Vai allo scenario», asse del pannello 03, FC a 0,075 mm, nota di non omogeneità nel confronto (audit §4 punti 6 e 9, B1.e, §3.1) | 12 |
 | `browser/verifica_scorrimento.mjs` | nel browser: pagina ferma sotto Progetto, Prove, Scenario, Stratigrafia e dialogo di importazione, posizione conservata alla chiusura (v1.0.2) | 30 |
 | `browser/verifica_amax.mjs` | nel browser: campi della provenienza di a_max per origine nel pannello Scenario, stato di completezza, risultato che resta aggiornato, stampa non bloccata con nota mostrata come testo (v1.0.2) | 15 |
-| `browser/verifica_applica_mw.mjs` | nel browser: «Applica Mw» nella scheda Magnitudo, disattivato senza coordinate o con disaggregazione richiesta, nessuna applicazione senza motivazione, altri scenari invariati, «Usa la proposta» e nuovi scenari invariati (v1.0.2) | 19 |
+| `browser/verifica_applica_mw.mjs` | nel browser: «Applica Mw» nella scheda Magnitudo, disattivato senza coordinate o con disaggregazione richiesta, nessuna applicazione senza motivazione, altri scenari invariati, «Usa la proposta» e nuovi scenari invariati (v1.0.2); M_w scritta a mano diversa dalla proposta con origine «manuale» (1.1.1) | 24 |
 | `browser/verifica_copia_scenari.mjs` | nel browser: «Copia dati di sito da…», conferma con strati presenti, nota di copia, risultati «non aggiornati» (v1.0.2) | 22 |
 | `browser/verifica_fs_zero.mjs` | nel browser: punti con f_s = 0 kPa in evidenza nel riepilogo e in stampa (D6, v1.0.2) | 9 |
 | `browser/verifica_cptm.mjs` | nel browser: importazione di una CPT a punta meccanica, calcolo, tabelle con banda ±1σ, nessun pannello PL, riga della banda in stampa, CSV, salvataggio in formato 3 e riapertura (v1.1) | 23 |
+| `browser/verifica_rifiniture.mjs` | nel browser: barra delle schede a 375 px senza schede nascoste, confronto fino a 6 scenari, filtro delle righe in «Tabelle» (solo a video), valore e provenienza di a_max nello stesso blocco, nota su FC (0,075 e 0,063 mm) in interfaccia, guida all'importazione e stampa (1.1.1) | 23 |
 
 ### Conteggi per file (esecuzione del 01/12/2026, `node verifiche/esegui.mjs --browser`)
 
@@ -111,7 +112,7 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | File | Controlli | Esito |
 |---|---|---|
 | `verifica_addensamento.mjs` | 42 | superato |
-| `verifica_amax.mjs` | 107 | superato |
+| `verifica_amax.mjs` | 111 | superato |
 | `verifica_casi_pubblicati.mjs` | 4 | superato |
 | `verifica_casuale.mjs` | 20 | superato |
 | `verifica_cedimenti.mjs` | 51 | superato |
@@ -140,7 +141,7 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | `verifica_validazione.mjs` | 31 | superato |
 | `verifica_versioni.mjs` | 23 | superato |
 | `verifica_zs9.mjs` | 57 | superato |
-| **Totale JavaScript** | **1649** | 30 file, tutti superati |
+| **Totale JavaScript** | **1653** | 30 file, tutti superati |
 
 **Python** (non si sommano ai controlli: sono confronti su casi)
 
@@ -158,7 +159,7 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | File | Controlli | Esito |
 |---|---|---|
 | `browser/verifica_amax.mjs` | 15 | superato |
-| `browser/verifica_applica_mw.mjs` | 19 | superato |
+| `browser/verifica_applica_mw.mjs` | 24 | superato |
 | `browser/verifica_bozza.mjs` | 28 | superato |
 | `browser/verifica_browser.mjs` | 54 | superato |
 | `browser/verifica_copia_scenari.mjs` | 22 | superato |
@@ -166,12 +167,13 @@ Le verifiche numeriche non hanno dipendenze; il controllo nel browser richiede P
 | `browser/verifica_dati.mjs` | 11 | superato |
 | `browser/verifica_flusso.mjs` | 12 | superato |
 | `browser/verifica_fs_zero.mjs` | 9 | superato |
+| `browser/verifica_rifiniture.mjs` | 23 | superato |
 | `browser/verifica_scorrimento.mjs` | 30 | superato |
 | `browser/verifica_stampa.mjs` | 24 | superato |
 | `browser/verifica_strati.mjs` | 4 | superato |
-| **Totale browser** | **251** | 12 file, tutti superati |
+| **Totale browser** | **279** | 13 file, tutti superati |
 
-Totale conteggiato dal programma (JavaScript + browser): **1900**. Nella 1.0.2 erano 1754 (1526 JavaScript e 228 nel browser), nella 1.0.1 erano 1466 (1333 JavaScript e 133 nel browser), nella 1.0.0 1122 JavaScript e 54 nel browser; i controlli aggiunti sono nuovi file e nuove sezioni di file esistenti, non controlli rimossi.
+Totale conteggiato dal programma (JavaScript + browser): **1932**. Nella 1.1.0 erano 1900 (1649 JavaScript e 251 nel browser), nella 1.0.2 erano 1754 (1526 JavaScript e 228 nel browser), nella 1.0.1 erano 1466 (1333 JavaScript e 133 nel browser), nella 1.0.0 1122 JavaScript e 54 nel browser; i controlli aggiunti sono nuovi file e nuove sezioni di file esistenti, non controlli rimossi.
 
 I payload dei test di sicurezza sono innocui: al massimo impostano una variabile di prova.
 

@@ -79,7 +79,7 @@ await imposta('scAmaxNota', '<img src=x onerror="window.__xss=1">');
 check('completa: lo stato lo dice', /Provenienza documentata/.test(await stato()), true);
 check('i metadati non rendono il risultato «non aggiornato»', await page.evaluate(() => !!document.querySelector('#statoCalcolo .badge-ok')), true);
 const c = await prepara();
-check('stampa: provenienza accanto ad a_max', /0,260 g.*pericolosità sismica di base.*TR 475 anni.*ag 0,18 g/s.test(c.riga), true);
+check('stampa: provenienza accanto ad a_max', /0,260 g.*pericolosità sismica di base.*TR 475 anni.*ag 0,180 g/s.test(c.riga), true);
 check('stampa: il codice nella nota è mostrato come testo', c.riga.includes('<img src=x onerror="window.__xss=1">'), true);
 check('nessun elemento creato dalla nota', await page.evaluate(() => [!!window.__xss, document.querySelectorAll('img[src="x"]').length]), [false, 0]);
 

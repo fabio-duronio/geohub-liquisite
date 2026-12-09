@@ -59,11 +59,17 @@ for (const [nome, m] of [['base', completoBase], ['utente', { ...completoBase, o
   check(nome + ': il testo non dice «non documentata»', () => NON_DOC.test(prov(m).testo), false);
 }
 check('base: testo completo', () => prov(completoBase).testo,
-  'pericolosità sismica di base con amplificazione di sito; stato limite SLV; TR 475 anni; ag 0,18 g (suolo A); SS 1,4; ST 1; nota: relazione di prova, par. 3');
+  'pericolosità sismica di base con amplificazione di sito; stato limite SLV; TR 475 anni; ag 0,180 g (suolo A); SS 1,40; ST 1,00; nota: relazione di prova, par. 3');
 check('rsl: testo completo', () => prov(completoRsl).testo,
-  'risposta sismica locale; stato limite SLV; TR 475 anni; ag 0,18 g (suolo A); metodo: lineare equivalente 1D; riferimento: rapporto di prova n. 1; nota: verticale di prova');
+  'risposta sismica locale; stato limite SLV; TR 475 anni; ag 0,180 g (suolo A); metodo: lineare equivalente 1D; riferimento: rapporto di prova n. 1; nota: verticale di prova');
 check('rsl: SS e ST non richiesti né riportati', () => /SS |ST /.test(prov({ ...completoRsl, SS: 1.4, ST: 1 }).testo), false);
 check('app e versione riportate', () => /app GeoHub-SismaSite 1\.11\.0/.test(prov({ ...completoBase, app: 'GeoHub-SismaSite', appVersione: '1.11.0' }).testo), true);
+
+console.log('3b. Cifre decimali minime nel testo della provenienza (zeri finali, nessuna cifra persa)');
+check('ag 0,2 → 0,200; SS 1,3 → 1,30; ST 1 → 1,00', () => prov({ ...completoBase, ag: 0.2, SS: 1.3, ST: 1 }).testo.match(/ag [^ ]+ g|SS [^;]+|ST [^;]+/g), ['ag 0,200 g', 'SS 1,30', 'ST 1,00']);
+check('cifre oltre il minimo conservate', () => prov({ ...completoBase, ag: 0.2345, SS: 1.375 }).testo.match(/ag [^ ]+ g|SS [^;]+/g), ['ag 0,2345 g', 'SS 1,375']);
+check('TR intero senza decimali', () => /TR 475 anni/.test(prov({ ...completoBase, TR: 475 }).testo), true);
+check('TR decimale conservato', () => /TR 712,5 anni/.test(prov({ ...completoBase, TR: 712.5 }).testo), true);
 
 console.log('4. Campo obbligatorio mancante → «altro», provenienza non documentata');
 const obbligatori = { base: [completoBase, ['statoLimite', 'TR', 'ag', 'SS', 'ST', 'nota']], utente: [{ ...completoBase, origine: 'utente' }, ['statoLimite', 'TR', 'ag', 'SS', 'ST', 'nota']], rsl: [completoRsl, ['statoLimite', 'TR', 'ag', 'metodoRSL', 'riferimentoRSL', 'nota']] };

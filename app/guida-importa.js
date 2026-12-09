@@ -10,7 +10,7 @@
     u2: ['Pressione interstiziale', 'Pressione misurata dietro la punta CPTu. Non è la profondità della falda.', 'kPa'],
     N: ['Numero di colpi SPT grezzo', 'N misurato sui 30 cm finali della prova SPT standard; non N60 e non colpi DPSH.', 'colpi/30 cm'],
     Vs: ['Velocità delle onde di taglio', 'Velocità assegnata alla profondità di misura.', 'm/s'],
-    FC: ['Contenuto di fini', 'Percentuale in massa del materiale fine. Facoltativo nel file: per SPT serve nel file oppure negli strati.', '%']
+    FC: ['Contenuto di fini', 'Passante al setaccio da 0,075 mm, in percentuale in massa. Se il certificato riporta il passante a un altro diametro (per esempio 0,063 mm), leggere FC sulla curva granulometrica a 0,075 mm: i due valori non coincidono. Facoltativo nel file: per SPT serve nel file oppure negli strati.', '%']
   };
   const colonne = {CPTE:['z','qc','fs','FC'], CPTM:['z','qc','fs','FC'], CPTU:['z','qc','fs','u2','FC'], SPT:['z','N','FC'], VS:['z','Vs','FC']};
   function aggiorna() {

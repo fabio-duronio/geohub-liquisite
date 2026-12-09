@@ -77,7 +77,7 @@
   const FS_RIFERIMENTO = 1.25;
 
   /** Versione dell'applicazione (distinta da quella del motore di calcolo). */
-  const VERSIONE_APP = '1.1.0';
+  const VERSIONE_APP = '1.1.1';
 
   let contatore = 0;
   function nuovoId(prefisso) {
@@ -219,10 +219,11 @@
     const effettiva = documentata ? dichiarata : 'altro';
     const parti = [];
     if (documentata) {
-      const n = (v) => String(v).replace('.', ',');
-      parti.push(NOMI_ORIGINI_AMAX[dichiarata], 'stato limite ' + m.statoLimite, 'TR ' + n(m.TR) + ' anni', 'ag ' + n(m.ag) + ' g (suolo A)');
+      // Cifre decimali minime (ag 3, SS e ST 2): zeri finali aggiunti, nessuna cifra inserita tolta.
+      const n = (v, min = 0) => { const d = (String(v).split('.')[1] || '').length; return (d < min ? v.toFixed(min) : String(v)).replace('.', ','); };
+      parti.push(NOMI_ORIGINI_AMAX[dichiarata], 'stato limite ' + m.statoLimite, 'TR ' + n(m.TR) + ' anni', 'ag ' + n(m.ag, 3) + ' g (suolo A)');
       if (dichiarata === 'rsl') parti.push('metodo: ' + m.metodoRSL.trim(), 'riferimento: ' + m.riferimentoRSL.trim());
-      else parti.push('SS ' + n(m.SS), 'ST ' + n(m.ST));
+      else parti.push('SS ' + n(m.SS, 2), 'ST ' + n(m.ST, 2));
       if (compilato('app')) parti.push('app ' + m.app.trim() + ' ' + m.appVersione.trim());
     } else parti.push('altro – provenienza non documentata');
     if (compilato('nota')) parti.push('nota: ' + m.nota.trim());
