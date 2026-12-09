@@ -24,6 +24,7 @@
     selezione: null, // indice della riga selezionata
     pannelli: null,  // id dei pannelli visibili (per tipo di metodo)
     confronto: [],   // id degli scenari nel confronto
+    filtro: { righe: 'tutte', da: null, a: null }, // filtro della vista «Tabelle» (solo a video, non salvato)
     grafici: [],
     esclSel: null,   // strato selezionato nella verifica preliminare
     stampaPreparata: false, // rapporto appena preparato dal pulsante «Stampa / PDF»
@@ -206,20 +207,35 @@
     ['scAmaxNota', 'nota', 'Nota di provenienza (obbligatoria)', 'nota']
   ];
 
+  /** Righe del modulo: i campi di una riga stanno affiancati. */
+  const GRUPPI_AMAX = [['statoLimite', 'TR'], ['ag'], ['SS', 'ST'], ['metodoRSL'], ['riferimentoRSL'], ['app', 'appVersione'], ['nota']];
+  const HINT_AMAX = '<div class="hint">a<sub>max</sub> è l\'accelerazione massima attesa in superficie, in campo libero, nel sito: non è la a<sub>g</sub> della mappa di pericolosità, riferita a suolo rigido e pianeggiante. ' +
+      'Con l\'approccio semplificato a<sub>max</sub> = S·a<sub>g</sub>, con S = S<sub>S</sub>·S<sub>T</sub> (NTC 2018, §3.2.3.2.1; relazione esplicita per a<sub>max</sub> nel Cap. 7, per esempio §7.11.3.5.2 e §7.11.6.2.1); altrimenti viene da un\'analisi di risposta sismica locale. ' +
+      '<a href="https://fabio-duronio.github.io/geohub-sismasite/" target="_blank" rel="noopener noreferrer">GeoHub-SismaSite ↗</a> la calcola dalle coordinate; a<sub>g</sub> e disaggregazione si consultano anche sulle ' + LINK_INGV + '. ' +
+      'Il valore si riporta qui a mano: la provenienza si dichiara nei campi «Provenienza di a<sub>max</sub>»; categoria di sottosuolo e topografica si possono indicare nella nota di provenienza.</div>';
+
   function bloccoProvenienzaAmax(sc) {
     const m = { ...P.amaxMetaVuoti(), ...(sc.amaxMeta || {}) };
     const opz = (v, sel, t) => '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + esc(t) + '</option>';
-    let h = '<div class="mw-blocco"><div class="field"><label for="scAmaxOrigine">Provenienza di a<sub>max</sub></label><select id="scAmaxOrigine">' +
+    // Ordine (v1.1.1): valore di a_max, spiegazione, origine, poi i dati dell'origine a coppie e la nota.
+    let h = '<div class="mw-blocco amax-blocco"><div class="group-label">Accelerazione a<sub>max</sub> in superficie</div>' +
+      '<div class="field"><label for="scAmax">a<sub>max</sub> in superficie [g]</label><input type="text" inputmode="decimal" step="0.001" min="0" id="scAmax" value="' + esc(sc.amax ?? '') + '" aria-describedby="scAmaxAvv"><div class="field-warn" id="scAmaxAvv" role="status" hidden></div></div>' +
+      HINT_AMAX +
+      '<div class="field"><label for="scAmaxOrigine">Provenienza di a<sub>max</sub></label><select id="scAmaxOrigine">' +
       opz('', m.origine || '', 'non indicata') + P.ORIGINI_AMAX.map(o => opz(o, m.origine, P.NOMI_ORIGINI_AMAX[o])).join('') + '</select></div>';
     const esclusi = m.origine === 'rsl' ? ['SS', 'ST'] : ['metodoRSL', 'riferimentoRSL'];
-    for (const [id, k, etichetta, tipo] of CAMPI_AMAX) {
-      if (!m.origine || (m.origine === 'altro' && k !== 'nota') || esclusi.includes(k)) continue;
+    const campo = ([id, k, etichetta, tipo]) => {
       const valore = m[k] === null || Number.isNaN(m[k]) ? '' : m[k];
       const max = ' maxlength="' + P.MAX_TESTO_AMAX + '"';
-      h += '<div class="field"><label for="' + id + '">' + etichetta + '</label>' +
+      return '<div class="field"><label for="' + id + '">' + etichetta + '</label>' +
         (tipo === 'sl' ? '<select id="' + id + '">' + opz('', m[k] || '', '—') + P.STATI_LIMITE_AMAX.map(o => opz(o, m[k], o)).join('') + '</select>'
           : tipo === 'nota' ? '<textarea id="' + id + '"' + max + '>' + esc(valore) + '</textarea>'
             : '<input type="text" id="' + id + '"' + (tipo === 'n' ? ' inputmode="decimal"' : max) + ' value="' + esc(valore) + '">') + '</div>';
+    };
+    const visibili = CAMPI_AMAX.filter(([, k]) => m.origine && !(m.origine === 'altro' && k !== 'nota') && !esclusi.includes(k));
+    for (const gruppo of GRUPPI_AMAX) {
+      const c = visibili.filter(([, k]) => gruppo.includes(k));
+      if (c.length) h += c.length > 1 ? '<div class="field-row">' + c.map(campo).join('') + '</div>' : campo(c[0]);
     }
     return h + '<div class="hint" id="scAmaxProv" role="status"></div></div>';
   }
@@ -274,15 +290,10 @@
       '<label><input type="radio" name="scMwOrig" value="zs9"' + (dm.origine === 'zs9' ? ' checked' : '') + '> Proposta dalle zone ZS9 (coordinate del sito)</label>' +
       '<label><input type="radio" name="scMwOrig" value="manuale"' + (dm.origine === 'manuale' ? ' checked' : '') + '> Inserimento manuale</label></div>' +
       '<div class="mw-proposta hint" id="scMwProp"></div>' +
-      '<div class="field-row"><div class="field"><label for="scMw">M<sub>w</sub> adottata</label><input type="text" inputmode="decimal" step="0.01" id="scMw" value="' + esc(sc.Mw ?? '') + '"></div>' +
-      '<div class="field"><label for="scAmax">a<sub>max</sub> in superficie [g]</label><input type="text" inputmode="decimal" step="0.001" min="0" id="scAmax" value="' + esc(sc.amax ?? '') + '" aria-describedby="scAmaxAvv"><div class="field-warn" id="scAmaxAvv" role="status" hidden></div></div></div>' +
+      '<div class="field"><label for="scMw">M<sub>w</sub> adottata</label><input type="text" inputmode="decimal" step="0.01" id="scMw" value="' + esc(sc.Mw ?? '') + '"></div>' +
       '<div class="field"><label for="scMwMot">Motivazione della M<sub>w</sub> (obbligatoria)</label><textarea id="scMwMot" placeholder="es. disaggregazione INGV, nodo …, probabilità di superamento …">' + esc(dm.motivazione) + '</textarea></div>' +
       '<div id="scMwMsg"></div></div>';
     h += bloccoProvenienzaAmax(sc);
-    h += '<div class="hint" style="margin:-4px 0 10px;">a<sub>max</sub> è l\'accelerazione massima attesa in superficie, in campo libero, nel sito: non è la a<sub>g</sub> della mappa di pericolosità, riferita a suolo rigido e pianeggiante. ' +
-      'Con l\'approccio semplificato a<sub>max</sub> = S·a<sub>g</sub>, con S = S<sub>S</sub>·S<sub>T</sub> (NTC 2018, §3.2.3.2.1; relazione esplicita per a<sub>max</sub> nel Cap. 7, per esempio §7.11.3.5.2 e §7.11.6.2.1); altrimenti viene da un\'analisi di risposta sismica locale. ' +
-      '<a href="https://fabio-duronio.github.io/geohub-sismasite/" target="_blank" rel="noopener noreferrer">GeoHub-SismaSite ↗</a> la calcola dalle coordinate; a<sub>g</sub> e disaggregazione si consultano anche sulle ' + LINK_INGV + '. ' +
-      'Il valore si riporta qui a mano: la provenienza si dichiara nei campi «Provenienza di a<sub>max</sub>»; categoria di sottosuolo e topografica si possono indicare nella nota di provenienza.</div>';
     if (sc.metodo === 'cetin2018Spt' || sc.metodo === 'kayen2013Vs') {
       h += '<div class="field"><label for="scVs12">V*<sub>s,12</sub> [m/s]</label><input type="text" inputmode="decimal" step="1" id="scVs12" value="' + esc(sc.opzioni.Vs12 ?? '') + '"><div class="hint">Vs media nei primi 12 m, usata nel coefficiente r<sub>d</sub> del metodo.</div></div>';
     }
@@ -301,7 +312,16 @@
     $('scNote').addEventListener('input', (e) => { sc.note = e.target.value; });
     $('scMetodo').addEventListener('change', (e) => { sc.metodo = e.target.value; S.pannelli = null; renderScenario(); inputCambiato(); renderStrati(); });
     const num = (id, set) => { const el = $(id); if (el) el.addEventListener('input', () => { set(leggiNumero(el)); inputCambiato(); }); };
-    num('scMw', v => { sc.Mw = v; aggiornaMsgMw(); }); num('scAmax', v => { sc.amax = v; aggiornaAvvisoAmax(); });
+    num('scMw', v => {
+      sc.Mw = v;
+      // Mw scritta a mano diversa dalla proposta: l'origine diventa «Inserimento manuale», così il valore non viene
+      // riallineato alla proposta se cambiano le coordinate e stampa e CSV non dicono «proposta ZS9» per un altro numero.
+      if (MG.datiMagnitudo(sc).origine === 'zs9' && MG.diversaDallaProposta(sc, proposta())) {
+        sc.magnitudo = { ...MG.datiMagnitudo(sc), origine: 'manuale' };
+        const r = box.querySelector('input[name="scMwOrig"][value="manuale"]'); if (r) r.checked = true;
+      }
+      aggiornaMsgMw();
+    }); num('scAmax', v => { sc.amax = v; aggiornaAvvisoAmax(); });
     aggiornaAvvisoAmax();
     collegaProvenienzaAmax(sc);
     box.querySelectorAll('input[name="scMwOrig"]').forEach(el => el.addEventListener('change', () => {
@@ -366,7 +386,7 @@
     const s = P.duplicaScenario(sc, S.pr.scenari.length);
     S.pr.scenari.push(s); S.pr.scenarioAttivo = s.id;
     if (!S.confronto.includes(sc.id)) S.confronto.push(sc.id);
-    if (S.confronto.length < 3) S.confronto.push(s.id);
+    if (S.confronto.length < MAX_CONFRONTO) S.confronto.push(s.id);
     renderTutto();
   });
   $('btnEliminaScenario').addEventListener('click', () => {
@@ -383,6 +403,8 @@
   // Pannello: falda e stratigrafia
   // ---------------------------------------------------------------------------
   // D3: esclusione motivata dello strato dal calcolo di IL e cedimento (convenzione applicativa di GeoHub)
+  // Nota sul diametro di riferimento di FC (audit §3.1 punto 2): interfaccia, guida all'importazione e stampa.
+  const NOTA_FC = ' Se il certificato riporta il passante a un altro diametro (per esempio 0,063 mm), FC va letto sulla curva granulometrica a 0,075 mm: i due valori non coincidono.';
   const inEscluso = (r, x) => !!(r.esclusioneStrati && r.esclusioneStrati.esclusi.some(e => x.z >= e.da && x.z < e.a));
   function htmlEsclusioneStrato(s, i) {
     const on = s.escluso_motivatamente === true;
@@ -406,8 +428,8 @@
     $('sumStrati').textContent = (isNum(sc.zFalda) ? 'falda ' + fmt(sc.zFalda, 1) + ' m · ' : '') + sc.strati.length + ' strati';
     const pv = prova();
     $('hintFC').textContent = pv && pv.tipo.startsWith('CPT')
-      ? 'FC = passante al setaccio da 0,075 mm [%]: se indicato nello strato sostituisce la stima da Ic (B&I 2014); vuoto → stimato da Ic.'
-      : 'FC = passante al setaccio da 0,075 mm [%], per strato: usato quando la prova non riporta FC al punto; richiesto dai metodi SPT.';
+      ? 'FC = passante al setaccio da 0,075 mm [%]: se indicato nello strato sostituisce la stima da Ic (B&I 2014); vuoto → stimato da Ic.' + NOTA_FC
+      : 'FC = passante al setaccio da 0,075 mm [%], per strato: usato quando la prova non riporta FC al punto; richiesto dai metodi SPT.' + NOTA_FC;
     mostraErroriStrati();
   }
   function mostraErroriStrati() {
@@ -798,6 +820,27 @@
     return '<th scope="col">' + esc(g.etichetta) + (g.unita && g.unita !== '–' ? '<span class="u">[' + esc(g.unita) + ']</span>' : '<span class="u">&nbsp;</span>') + '</th>';
   }
 
+  // Filtro della vista «Tabelle» (v1.1.1): riguarda solo le righe a video, mai CSV, stampa o calcolo.
+  const FILTRI_RIGHE = [['tutte', 'tutte'], ['fs1', 'FS < 1'], ['fsrif', 'FS < riferimento'], ['noncalc', 'non calcolate o non considerate']];
+  function inIntervallo(z) {
+    const { da, a } = S.filtro;
+    if (!isNum(da) && !isNum(a)) return true;
+    return isNum(z) && (!isNum(da) || z >= da - 1e-9) && (!isNum(a) || z <= a + 1e-9);
+  }
+  function righeFiltrate(r, sc) {
+    const rif = F.fsRiferimento(sc);
+    return r.righe.filter(x => {
+      if (!inIntervallo(x.z)) return false;
+      const fs = x.stato === 'calcolato' && !inEscluso(r, x) ? F.valoreRisultato(x, 'FS') : null;
+      switch (S.filtro.righe) {
+        case 'fs1': return fs !== null && fs < 1;
+        case 'fsrif': return fs !== null && rif !== null && fs < rif;
+        case 'noncalc': return x.stato !== 'calcolato' || inEscluso(r, x) || F.valoreRisultato(x, 'FS') === null;
+        default: return true;
+      }
+    });
+  }
+
   function renderTabelle() {
     const box = $('pan-tabelle');
     const pv = prova(), sc = scenario(), r = sc && risultatoDi(sc);
@@ -806,13 +849,19 @@
     let h = '<div class="chart-toolbar"><div class="subtabs" role="group" aria-label="Tabella">' + sub.map(([k, t]) =>
       '<button type="button" data-sub="' + k + '" aria-pressed="' + (S.sottotab === k) + '">' + t + '</button>').join('') + '</div>' +
       '<span class="hint">Valori arrotondati solo a video; il CSV conserva la precisione piena.</span></div>';
+    const fo = S.filtro, risultati = S.sottotab !== 'originali';
+    h += '<div class="filtro-tab" role="group" aria-label="Filtro delle righe">' +
+      (risultati ? '<label>Righe <select id="tfRighe">' + FILTRI_RIGHE.map(([k, t]) => '<option value="' + k + '"' + (fo.righe === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' : '') +
+      '<label>z da <input type="text" inputmode="decimal" id="tfDa" value="' + esc(fo.da ?? '') + '" size="5"></label>' +
+      '<label>a <input type="text" inputmode="decimal" id="tfA" value="' + esc(fo.a ?? '') + '" size="5"> m</label>' +
+      '<button class="btn-link" type="button" id="tfAzzera">Tutte le righe</button><span class="hint" id="tfConta" role="status"></span></div>';
     const stale = sc && statoRisultato(sc) !== 'aggiornato';
     if (S.sottotab !== 'originali' && stale && r) h += '<div class="alert alert-warn" style="margin-bottom:10px;">Risultati non aggiornati rispetto agli input: ricalcolare.</div>';
 
     if (S.sottotab === 'originali') {
       const iz = pv.colonne.indexOf('z');
       h += '<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">#</th>' + pv.colonne.map(c => '<th scope="col">' + esc(P.ETICHETTE_COLONNE[c]) + '<span class="u">[' + esc(pv.unita[c] || P.UNITA[c].interna) + ']</span></th>').join('') + '</tr></thead><tbody>' +
-        pv.dati.map((riga, i) => '<tr data-indice="' + i + '"' + (S.selezione === i ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td>' + riga.map((v, j) => '<td>' + (v === null ? '–' : fmt(v, j === iz ? 2 : (F.G[pv.colonne[j]] || {}).cifre ?? 2)) + '</td>').join('') + '</tr>').join('') +
+        pv.dati.map((riga, i) => [riga, i]).filter(([riga]) => inIntervallo(iz >= 0 ? riga[iz] : null)).map(([riga, i]) => '<tr data-indice="' + i + '"' + (S.selezione === i ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td>' + riga.map((v, j) => '<td>' + (v === null ? '–' : fmt(v, j === iz ? 2 : (F.G[pv.colonne[j]] || {}).cifre ?? 2)) + '</td>').join('') + '</tr>').join('') +
         '</tbody></table></div><div class="hint" style="margin-top:6px;">Dati come inseriti, nelle unità dichiarate. «–» = dato mancante.</div>';
     } else if (!r || r.stato !== 'calcolato') {
       h += '<div class="empty">Nessun risultato da mostrare: premi «Calcola».</div>';
@@ -828,7 +877,7 @@
         if (k === 'origineFC') return '<th scope="col" style="text-align:left;">origine FC<span class="u">&nbsp;</span></th>';
         return intest(k.startsWith('t:') ? k.slice(2) : k);
       }).join('') + '</tr></thead><tbody>' +
-        r.righe.map(x => '<tr data-indice="' + x.indice + '" class="' + (S.selezione === x.indice ? 'hl ' : '') + (x.stato !== 'calcolato' || inEscluso(r, x) ? 'muted' : '') + '"><td>' + fmt(x.z) + '</td>' + cols.map(k => {
+        righeFiltrate(r, sc).map(x => '<tr data-indice="' + x.indice + '" class="' + (S.selezione === x.indice ? 'hl ' : '') + (x.stato !== 'calcolato' || inEscluso(r, x) ? 'muted' : '') + '"><td>' + fmt(x.z) + '</td>' + cols.map(k => {
           if (k === 'letturaFS' && inEscluso(r, x) && x.stato === 'calcolato') return '<td class="txt">FS ' + fmt(F.valoreRisultato(x, 'FS'), 2) + ' · non considerato (strato escluso motivatamente)' + (F.valoreRisultato(x, 'FS') < 1 ? ' · FS < 1: metodi tarati su terreni granulari' : '') + '</td>';
           if (k === 'letturaFS') { const fs = F.valoreRisultato(x, 'FS'); return '<td class="txt">' + (fs === null ? (x.codice === 'IC_OLTRE_SOGLIA' ? 'FS N.A. · escluso per comportamento argilloso' : x.codice === 'OLTRE_CAMPO_ADDENSAMENTO' ? 'FS non calcolato · molto addensato, non liquefacibile' : 'Non valutabile: vedere motivo') : (() => { const rf = F.fsRiferimento(sc); return '<span class="esito-chip ' + (fs < 1 ? 'esito-critico' : rf === null ? 'esito-neutro' : fs < rf ? 'esito-attesa' : 'esito-neutro') + '">' + (fs < 1 ? 'FS < 1 · domanda > resistenza' : rf === null ? 'FS ≥ 1 · riferimento da correggere' : fs < rf ? '1 ≤ FS < ' + fmt(rf) + ' · margine inferiore al riferimento' : 'FS ≥ ' + fmt(rf) + ' · margine ≥ riferimento') + '</span>'; })()) + '</td>'; }
           if (k === 'stato') return '<td><span class="stato-tag ' + esc(x.stato) + '">' + esc(F.ETICHETTE_STATI[x.stato] || x.stato) + '</span></td>';
@@ -844,21 +893,29 @@
         (pv.tipo === 'CPTM' && S.sottotab !== 'intermedi' ? ' FS −1σ e FS +1σ: ' + esc(F.DICITURA_BANDA_CPTM) + '; «oltre il campo» se q<sub>c1Ncs</sub> + 10 supera 211.' : '') + '</div>';
     }
     box.innerHTML = h;
+    const tot = S.sottotab === 'originali' ? pv.dati.length : (r && r.stato === 'calcolato' ? r.righe.length : 0);
+    const viste = box.querySelectorAll('tbody tr[data-indice]').length;
+    if (tot) $('tfConta').textContent = viste === tot ? tot + ' righe' : viste + ' righe di ' + tot + ' (filtro attivo; CSV e stampa restano completi)';
+    const rf = $('tfRighe'); if (rf) rf.addEventListener('change', () => { S.filtro.righe = rf.value; renderTabelle(); });
+    for (const [id, k] of [['tfDa', 'da'], ['tfA', 'a']]) $(id).addEventListener('change', () => { S.filtro[k] = leggiNumero($(id)); renderTabelle(); $(id).focus(); });
+    $('tfAzzera').addEventListener('click', () => { S.filtro = { righe: 'tutte', da: null, a: null }; renderTabelle(); });
     box.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { S.sottotab = b.dataset.sub; renderTabelle(); }));
     box.querySelectorAll('tr[data-indice]').forEach(tr => tr.addEventListener('click', () => seleziona(Number(tr.dataset.indice))));
   }
 
   // ---------------------------------------------------------------------------
-  // Confronto tra scenari
+  // Confronto tra scenari (fino a 6 dalla v1.1.1: 4 colori, simboli e tratteggi distinti)
   // ---------------------------------------------------------------------------
+  const MAX_CONFRONTO = 6;
+  const SIMBOLI_CONFRONTO = ['circle', 'rect', 'triangle', 'rectRot', 'star', 'crossRot'];
   function renderConfronto() {
     distruggiGrafici();
     const box = $('pan-confronto');
     if (S.pr.scenari.length === 0) { box.innerHTML = '<div class="empty">Nessuno scenario.</div>'; return; }
     S.confronto = S.confronto.filter(id => S.pr.scenari.some(s => s.id === id));
     if (S.confronto.length === 0 && scenario()) S.confronto = [scenario().id];
-    let h = '<div class="hint" style="margin-bottom:8px;">Scegli 2–3 scenari (per creare una variante usa «Duplica» e modifica falda, a<sub>max</sub> o M<sub>w</sub>).</div><div class="scen-list" role="group" aria-label="Scenari a confronto">' +
-      S.pr.scenari.map(s => '<label><input type="checkbox" data-conf="' + esc(s.id) + '"' + (S.confronto.includes(s.id) ? ' checked' : '') + (!S.confronto.includes(s.id) && S.confronto.length >= 3 ? ' disabled' : '') + '>' +
+    let h = '<div class="hint" style="margin-bottom:8px;">Scegli da 2 a ' + MAX_CONFRONTO + ' scenari (per creare una variante usa «Duplica» e modifica falda, a<sub>max</sub> o M<sub>w</sub>).</div><div class="scen-list" role="group" aria-label="Scenari a confronto">' +
+      S.pr.scenari.map(s => '<label><input type="checkbox" data-conf="' + esc(s.id) + '"' + (S.confronto.includes(s.id) ? ' checked' : '') + (!S.confronto.includes(s.id) && S.confronto.length >= MAX_CONFRONTO ? ' disabled' : '') + '>' +
         '<span class="scen-dot" style="background:' + esc(s.colore) + '"></span>' + esc(s.nome) + ' <span class="hint">(' + esc(provaDi(s) ? provaDi(s).nome : '?') + ')</span></label>').join('') + '</div>';
     h += '<div class="btn-row" style="margin-bottom:12px;"><button class="btn btn-sm btn-primary" type="button" id="btnCalcolaConf">Calcola gli scenari selezionati</button></div>';
     const sel = S.confronto.map(id => S.pr.scenari.find(s => s.id === id));
@@ -900,7 +957,7 @@
     box.innerHTML = h;
 
     box.querySelectorAll('[data-conf]').forEach(el => el.addEventListener('change', () => {
-      if (el.checked) { if (S.confronto.length < 3) S.confronto.push(el.dataset.conf); }
+      if (el.checked) { if (S.confronto.length < MAX_CONFRONTO) S.confronto.push(el.dataset.conf); }
       else S.confronto = S.confronto.filter(id => id !== el.dataset.conf);
       renderConfronto();
     }));
@@ -914,7 +971,8 @@
       const r = risultatoDi(s), sr = F.serie(r, 'FS');
       fuori += sr.punti.filter(p => p.x > 3).length;
       zMax = Math.max(zMax, Math.ceil((r.riepilogo.profonditaIndagata ? r.riepilogo.profonditaIndagata.a : 0) + 0.5));
-      serie.push({ nome: s.nome, colore: s.colore, tratteggio: i === 1, stilePunto: ['circle', 'rect', 'triangle'][i], soloPunti: !F.METODI[s.metodo].continuo, segmenti: sr.segmenti });
+      // oltre i 4 colori degli scenari le serie si distinguono per simbolo e tratteggio
+      serie.push({ nome: s.nome, colore: s.colore, tratteggio: i % 2 === 1, stilePunto: SIMBOLI_CONFRONTO[i % SIMBOLI_CONFRONTO.length], soloPunti: !F.METODI[s.metodo].continuo, segmenti: sr.segmenti });
     }
     if (serie.length) {
       const att = scenario();
@@ -1599,7 +1657,8 @@
       riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('amax in superficie', fmt(sc.amax, 3) + ' g – ' + esc(P.provenienzaAmax(sc).testo)) + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
       (sc.note ? riga('Note e fonti dei parametri', esc(sc.note)) : '') + '</tbody></table>';
     h += '<table class="st-tab num"><thead><tr><th>da [m]</th><th>a [m]</th><th>γ [kN/m³]</th><th>γsat [kN/m³]</th><th>FC [%]</th><th>descrizione</th></tr></thead><tbody>' +
-      sc.strati.map(s => '<tr><td>' + fmt(s.da) + '</td><td>' + fmt(s.a) + '</td><td>' + fmt(s.gamma, 1) + '</td><td>' + fmt(s.gammaSat, 1) + '</td><td>' + (isNum(s.FC) ? fmt(s.FC, 0) : '–') + '</td><td style="text-align:left;">' + esc(s.descrizione || '') + '</td></tr>').join('') + '</tbody></table>';
+      sc.strati.map(s => '<tr><td>' + fmt(s.da) + '</td><td>' + fmt(s.a) + '</td><td>' + fmt(s.gamma, 1) + '</td><td>' + fmt(s.gammaSat, 1) + '</td><td>' + (isNum(s.FC) ? fmt(s.FC, 0) : '–') + '</td><td style="text-align:left;">' + esc(s.descrizione || '') + '</td></tr>').join('') + '</tbody></table>' +
+      '<p class="st-nota st-nota-fc">FC = passante al setaccio da 0,075 mm [%].' + NOTA_FC + '</p>';
     h += stampaMagnitudo(sc);
     h += stampaEsclusione(pv, sc, r);
     h += '<div class="st-h">3. Riepilogo</div><table class="st-tab"><tbody>' +

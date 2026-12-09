@@ -115,6 +115,22 @@ console.log('4. Gli altri comandi non richiedono la motivazione (invariati)');
   check('nuovo scenario: proposta applicata senza motivazione', [n.Mw, n.origine], [7.06, 'zs9']);
 }
 
+console.log('5. Mw scritta a mano con origine ZS9: l\'origine passa a «Inserimento manuale»');
+{
+  await chiudi(); await page.waitForTimeout(100);
+  await apriScenario();
+  const usa = await page.$('#scMwUsa'); if (usa) { await usa.click(); await page.waitForTimeout(150); }
+  check('partenza: origine ZS9', (await scen()).origine, 'zs9');
+  await page.click('#scMw', { clickCount: 3 }); await page.keyboard.type('6,8'); await page.waitForTimeout(200);
+  const s5 = await scen();
+  check('Mw diversa scritta a mano: valore e origine', [s5.Mw, s5.origine], [6.8, 'manuale']);
+  check('radio allineato senza ridisegno', await page.evaluate(() => document.querySelector('input[name="scMwOrig"]:checked').value), 'manuale');
+  check('il cursore resta nel campo Mw', await page.evaluate(() => document.activeElement && document.activeElement.id), 'scMw');
+  await page.click('#scMw', { clickCount: 3 }); await page.keyboard.type('7,06'); await page.waitForTimeout(200);
+  check('tornando al valore proposto l\'origine resta manuale (scelta esplicita col radio)', (await scen()).origine, 'manuale');
+  await chiudi();
+}
+
 check('nessun errore JavaScript', erroriJS, []);
 await browser.close();
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');

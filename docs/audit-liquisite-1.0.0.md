@@ -162,10 +162,10 @@ Le versioni dei rinvii sono **proposte**, da confermare: v1.0.2 è riservata ai 
 | 6 | chiuso | `browser/verifica_flusso.mjs` sez. 1–2 | 1.0.1 |
 | 7 | rinviato | — (dialogo a sezioni singole, scenari filtrati per prova; il Tab nel dialogo non è confermato: `<dialog>` modale gestisce il focus) | 1.0.3 (proposta) |
 | 8 | non riprodotto — chiuso senza intervento | Provato: `riproduci_audit_browser.mjs` punto 8; l'evento è `input`, la tabella non si ridisegna, il focus passa a «γ» | — |
-| 9 | chiuso in parte | `browser/verifica_flusso.mjs` sez. 3 (il dialogo si chiude dopo «Salva la prova» e offre «Vai allo scenario»). Non fatti: «Applica Mw» (funzione nuova), confronto oltre 3 scenari, filtro in «Tabelle». Non confermati: intestazione fissa in «Tabelle» (c'è, `css/liquisite.css:149`), etichetta «ev» | 1.0.1 per il dialogo; il resto 1.0.3 (proposta) |
+| 9 | chiuso in parte | `browser/verifica_flusso.mjs` sez. 3 (il dialogo si chiude dopo «Salva la prova» e offre «Vai allo scenario»). Non fatti: «Applica Mw» (funzione nuova). Confronto fino a 6 scenari e filtro in «Tabelle» nella 1.1.1. Non confermati: intestazione fissa in «Tabelle» (c'è, `css/liquisite.css:149`), etichetta «ev» | 1.0.1 per il dialogo; il resto 1.0.3 (proposta) |
 | 10 | chiuso in parte | `verifica_grafici.mjs` (contesto simulato) e schermate nella PR. «falda» tagliata a 1440×900: non riprodotta | 1.0.1 |
 | 11 | chiuso in parte | Contrasto `.track-no` portato a 5,0:1 (calcolo nel CHANGELOG). A 375×812 la barra delle schede scorre in orizzontale (681 px su 349) senza segnale di scorrimento e «Confronto» appare tagliato («Conf»): confermato, **rinviato**. Nessuno sforamento orizzontale della pagina | contrasto 1.0.1; barra delle schede 1.0.3 (proposta) |
-| 12 | rinviato | non verificabile da qui (intestazioni HTTP di GitHub Pages); da controllare online dopo la pubblicazione | dopo il rilascio |
+| 12 | chiuso | intestazioni controllate online sul sito pubblicato e documentate in `docs/sviluppo.md` («Intestazioni HTTP del sito pubblicato»); aggiunto `<meta name="referrer" content="no-referrer">` | 1.1.1 |
 | 13 | chiuso | `verifica_firma.mjs` (firma SHA-256 del rapporto e di calcolo, vettori NIST, FSrif, versioni dei moduli, CSV); NOTICE e nota interna della Mw: testo (CHANGELOG) | 1.0.1 |
 
 ### Controlli: esito del 25/11/2026
