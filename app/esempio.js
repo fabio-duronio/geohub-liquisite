@@ -1,5 +1,5 @@
 /*
- * GeoHub-LiquiSite — progetto di ESEMPIO SINTETICO
+ * GeoHub-LiquiSite — progetto di ESEMPIO DIMOSTRATIVO
  * Copyright (C) 2026 Fabio Duronio — AGPL-3.0 con i termini aggiuntivi del file NOTICE.
  *
  * Dati inventati, generati con funzioni deterministiche (generatore pseudocasuale con seme
@@ -152,8 +152,8 @@
   function progettoEsempio() {
     const pr = P.nuovoProgetto();
     pr.progetto = {
-      titolo: 'Esempio sintetico – piana alluvionale',
-      sito: 'Sito inventato (dati sintetici)',
+      titolo: 'Esempio dimostrativo – piana alluvionale',
+      sito: 'Sito inventato',
       // nessuna coordinata: il sito è inventato, la Mw dell'esempio è inserita a mano
       lat: null, lon: null, noteZS9: '',
       autore: '',
@@ -161,11 +161,11 @@
         'CPTU spinta fino a 20 m; sondaggio S1 con SPT e FC da analisi di laboratorio; ' +
         'azione sismica e V*s,12 di fantasia, plausibili per una piana alluvionale.'
     };
-    const a = P.nuovaProva('CPTU', 'CPTU 1 – esempio sintetico');
-    a.esempio = true; a.provenienza = 'Dati sintetici generati da LiquiSite';
+    const a = P.nuovaProva('CPTU', 'CPTU 1 – esempio dimostrativo');
+    a.esempio = true; a.provenienza = 'Dati inventati generati da LiquiSite';
     a.colonne = ['z', 'qc', 'fs', 'u2']; a.dati = cptu(); a.parametri = { ar: 0.8 };
-    const b = P.nuovaProva('SPT', 'S1 SPT – esempio sintetico');
-    b.esempio = true; b.provenienza = 'Dati sintetici generati da LiquiSite';
+    const b = P.nuovaProva('SPT', 'S1 SPT – esempio dimostrativo');
+    b.esempio = true; b.provenienza = 'Dati inventati generati da LiquiSite';
     b.colonne = ['z', 'N', 'FC']; b.unita.FC = '%';
     b.dati = spt(); b.parametri = { CE: 1.0, CB: 1, CS: 1, sporgenza: 1.0, senzaRivestimento: false };
     pr.prove = [a, b];
@@ -183,7 +183,7 @@
     s3.opzioni = { Vs12: null, IcSoglia: 2.6, CFC: 0, FSrif: P.FS_RIFERIMENTO };
     s3.esclusione = esclusioneEsempio();
     // motivazione della Mw obbligatoria (decisione del 21/11/2026): valore illustrativo dell'esempio
-    for (const s of [s1, s2, s3]) s.magnitudo = { origine: 'manuale', motivazione: 'Valore illustrativo dell\'esempio sintetico: sito inventato, nessuna fonte.' };
+    for (const s of [s1, s2, s3]) s.magnitudo = { origine: 'manuale', motivazione: 'Valore illustrativo dell\'esempio dimostrativo: sito inventato, nessuna fonte.' };
     // id stabili degli strati e collegamento dei dati della verifica preliminare (per quote da–a)
     for (const s of [s1, s2, s3]) P.allineaStrati(s);
     pr.scenari = [s1, s2, s3];

@@ -2,6 +2,12 @@
 
 La versione dell'app e quella del motore di calcolo sono distinte: l'app è indicata in alto e nel piè di pagina della stampa insieme al motore.
 
+## Non rilasciato
+
+Solo testi. **Nessuna formula cambia e nessun risultato cambia.**
+
+- **«Sintetico» sostituito da «dimostrativo»**: il termine non è chiaro in italiano. «Esempio dimostrativo» (pulsante in alto), «Esplora l'esempio dimostrativo» (schermata iniziale), avvisi, etichetta accanto alla prova, stampa e CSV («ESEMPIO DIMOSTRATIVO, dati inventati»), titolo e provenienza dell'esempio, README e documenti. Le voci delle versioni già pubblicate restano com'erano.
+
 ## App 1.1.1 — 2026-12-09
 
 Correzioni e rifiniture di interfaccia. **Nessuna formula cambia e nessun risultato cambia**: motore di innesco (0.5.0), moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati; la firma degli input non cambia, i risultati calcolati con la 1.1.0 restano «aggiornati». Formato del progetto (3) e `schema_version` del CSV (2) invariati. Controlli al rilascio: 1932 (1653 JavaScript + 279 nel browser), tutti superati.

@@ -22,7 +22,7 @@ app/                interfaccia: nessuna formula di liquefazione
   importa.js          lettura di tabelle e CSV con conversioni esplicite
   esporta.js          CSV con protezione dalle formule
   grafici.js          profili, carta di comportamento e fusi (Chart.js, solo disegno)
-  esempio.js          progetto di esempio sintetico (dati inventati, seme fisso)
+  esempio.js          progetto di esempio dimostrativo (dati inventati, seme fisso)
   magnitudo.js        coordinate del sito e Mw dello scenario: proposta ZS9, motivazione, avvisi
   ui.js · workspace.js · import-workspace.js · guida-importa.js
 moduli/

@@ -21,7 +21,7 @@
     const required=LiquiProgetto.TIPI_PROVA[tipo]?.colonne||keys;
     $('imTesto').placeholder=required.join('\t')+'\nIncolla sotto le intestazioni le tue misure, una riga per profondità.\nPuoi usare virgola o punto decimale scegliendo il formato qui sotto.';
     for(const k of keys){const l=document.querySelector('label[for="imM_'+k+'"]');if(l)l.textContent=diz[k][0]+' ('+k+')'+(required.includes(k)?' *':' — facoltativo');}
-    if(!$('imTesto').value.trim()) { $('imErrori').innerHTML='<p class="hint">In attesa dei dati: incolla la tabella o scegli un file. L’esempio sintetico non viene inserito automaticamente.</p>'; }
+    if(!$('imTesto').value.trim()) { $('imErrori').innerHTML='<p class="hint">In attesa dei dati: incolla la tabella o scegli un file. L’esempio dimostrativo non viene inserito automaticamente.</p>'; }
   }
   new MutationObserver(aggiorna).observe($('imMappa'),{childList:true});
   $('imModello').onclick=()=>{

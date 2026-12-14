@@ -44,7 +44,7 @@ I tratti non indagati o non calcolati non sono mai considerati sicuri.
 
 ## Come si usa
 
-1. Premi **Demo sintetica** per provare il percorso con dati inventati, oppure **Nuovo** per iniziare.
+1. Premi **Esempio dimostrativo** per provare il percorso con dati inventati, oppure **Nuovo** per iniziare.
 2. In **Progetto** inserisci le coordinate del sito (gradi decimali, WGS84) per la proposta di M_w; in **Prove** inserisci o incolla i dati della prova; in **Scenario** scegli il metodo, conferma o modifica la M_w e inserisci l'accelerazione a_max al sito.
 3. In **Stratigrafia** indica la falda e gli strati (pesi di volume, contenuto di fini se disponibile).
 4. Premi **Calcola** e consulta la verifica preliminare, i profili, le tabelle e gli avvisi.

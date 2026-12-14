@@ -39,7 +39,7 @@ for (const [larghezza, altezza] of [[1440, 900], [375, 812]]) {
   });
   await page.goto(BASE);
   await page.waitForFunction(() => window.LiquiUI && window.Chart);
-  await page.click('text=Demo sintetica');
+  await page.click('text=Esempio dimostrativo');
   await page.waitForTimeout(500);
   const sfondoAlto = await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight + 200);
   check(larghezza + ' pagina più alta della finestra (prerequisito)', sfondoAlto, true);
