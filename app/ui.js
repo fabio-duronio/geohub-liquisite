@@ -135,7 +135,7 @@
     const zs = pv.dati.map(r => r[pv.colonne.indexOf('z')]).filter(isNum);
     const fz = P.UNITA.z.fattori[pv.unita.z || 'm'];
     let h = '';
-    if (pv.esempio) h += '<div class="alert alert-warn" style="margin-bottom:10px;"><span class="alert-title">Esempio sintetico</span>Dati inventati per provare l\'app: non rappresentano un sito reale.</div>';
+    if (pv.esempio) h += '<div class="alert alert-warn" style="margin-bottom:10px;"><span class="alert-title">Esempio dimostrativo</span>Dati inventati per provare l\'app: non rappresentano un sito reale.</div>';
     h += '<div class="field"><label for="pvNome">Nome</label><input type="text" id="pvNome" value="' + esc(pv.nome) + '"></div>';
     h += '<div class="field"><label for="pvProv">Provenienza</label><input type="text" id="pvProv" value="' + esc(pv.provenienza) + '" placeholder="es. certificato n. …, ditta …"></div>';
     h += '<div class="chips" style="margin-bottom:12px;">' +
@@ -544,7 +544,7 @@
     const pv = prova(), sc = scenario();
     const crumb = '<div class="summary-head">' +
       '<span class="crumb">Progetto <b>' + esc(S.pr.progetto.titolo || '—') + '</b></span>' +
-      '<span class="crumb">Prova <b>' + esc(pv ? pv.nome : '—') + '</b>' + (pv && pv.esempio ? ' <span class="badge badge-sample">esempio sintetico</span>' : '') + '</span>' +
+      '<span class="crumb">Prova <b>' + esc(pv ? pv.nome : '—') + '</b>' + (pv && pv.esempio ? ' <span class="badge badge-sample">esempio dimostrativo</span>' : '') + '</span>' +
       '<span class="crumb">Scenario <b>' + esc(sc ? sc.nome : '—') + '</b></span>' +
       '<span class="crumb">Metodo <b>' + esc(sc ? P.NOMI_METODI[sc.metodo] : '—') + '</b></span>' +
       '<span id="riepStato"></span></div>';
@@ -569,7 +569,7 @@
     } else if (r && r.stato !== 'calcolato') {
       kpi = '<div class="alert alert-danger"><span class="alert-title">Calcolo non eseguito: input non validi</span><ul>' + r.errori.map(e => '<li>' + esc(e.motivo) + '</li>').join('') + '</ul></div>';
     } else {
-      kpi = '<div class="hint">' + (sc ? 'Imposta i parametri e premi «Calcola».' : 'Crea una prova e uno scenario, oppure apri l\'esempio sintetico.') + '</div>';
+      kpi = '<div class="hint">' + (sc ? 'Imposta i parametri e premi «Calcola».' : 'Crea una prova e uno scenario, oppure apri l\'esempio dimostrativo.') + '</div>';
     }
     if (r && r.stato === 'calcolato') {
       const valide = r.righe.filter(x => x.stato === 'calcolato' && isNum(x.valori?.FS));
@@ -717,7 +717,7 @@
   function renderProfili() {
     const box = $('pan-profili');
     const pv = prova(), sc = scenario(), r = sc && risultatoDi(sc);
-    if (!pv || !sc) { box.innerHTML = '<div class="empty welcome"><span class="eyebrow">IL TUO SPAZIO DI ANALISI</span><h2>Una tavola, tutto il profilo.</h2><p>Carica una prova CPT/CPTu, SPT o Vs, definisci lo scenario e confronta i risultati in profondità.</p><div class="btn-row"><button class="btn btn-primary" id="welcomeSample">Esplora l’esempio sintetico</button><button class="btn" id="welcomeImport">Importa una prova</button></div><p class="hint">L’esempio è dimostrativo: non rappresenta un sito reale.</p></div>'; $('welcomeSample').onclick = () => $('btnEsempio').click(); $('welcomeImport').onclick = () => $('btnNuovaProva').click(); return; }
+    if (!pv || !sc) { box.innerHTML = '<div class="empty welcome"><span class="eyebrow">IL TUO SPAZIO DI ANALISI</span><h2>Una tavola, tutto il profilo.</h2><p>Carica una prova CPT/CPTu, SPT o Vs, definisci lo scenario e confronta i risultati in profondità.</p><div class="btn-row"><button class="btn btn-primary" id="welcomeSample">Esplora l’esempio dimostrativo</button><button class="btn" id="welcomeImport">Importa una prova</button></div><p class="hint">L’esempio è dimostrativo: non rappresenta un sito reale.</p></div>'; $('welcomeSample').onclick = () => $('btnEsempio').click(); $('welcomeImport').onclick = () => $('btnNuovaProva').click(); return; }
     if (!r || r.stato !== 'calcolato') { box.innerHTML = '<div class="empty">' + (r ? 'Il calcolo non è stato eseguito: correggi gli input (vedi riepilogo).' : 'Premi «Calcola scenario» per ottenere i profili.') + '</div>'; return; }
     const cat = catalogoPannelli(pv, sc, r);
     const chiave = pv.tipo + '|' + sc.metodo;
@@ -1021,7 +1021,7 @@
   function renderEsclusione() {
     const box = $('pan-esclusione');
     const pv = prova(), sc = scenario();
-    if (!pv || !sc) { box.innerHTML = '<div class="empty">Crea una prova e uno scenario, oppure apri l\'esempio sintetico.</div>'; return; }
+    if (!pv || !sc) { box.innerHTML = '<div class="empty">Crea una prova e uno scenario, oppure apri l\'esempio dimostrativo.</div>'; return; }
     const st = statoRisultato(sc), r = st === 'aggiornato' ? risultatoDi(sc) : null;
     const v = EX.valutaEsclusione(L, pv, sc, r && r.stato === 'calcolato' ? r : null);
     const dati = EX.datiEsclusione(sc);
@@ -1427,7 +1427,7 @@
     calcola(sc); svuotaStampa();
   }
   $('btnEsempio').addEventListener('click', () => {
-    if (!confermaSostituzione('Aprire l\'esempio sintetico')) return;
+    if (!confermaSostituzione('Aprire l\'esempio dimostrativo')) return;
     sostituisciProgetto(E.progettoEsempio());
     calcolaSeEsempio(); renderTutto();
   });
@@ -1650,7 +1650,7 @@
     h += '<div class="st-h">1. Dati</div><table class="st-tab"><tbody>' +
       riga('Progetto', esc(S.pr.progetto.titolo || '—')) + riga('Sito', esc(S.pr.progetto.sito || '—')) +
       (S.pr.progetto.autore ? riga('Autore', esc(S.pr.progetto.autore)) : '') +
-      riga('Prova', esc(pv.nome) + ' – ' + esc(P.TIPI_PROVA[pv.tipo].etichetta) + (pv.esempio ? ' – <b>ESEMPIO SINTETICO, dati inventati</b>' : '')) +
+      riga('Prova', esc(pv.nome) + ' – ' + esc(P.TIPI_PROVA[pv.tipo].etichetta) + (pv.esempio ? ' – <b>ESEMPIO DIMOSTRATIVO, dati inventati</b>' : '')) +
       riga('Provenienza dei dati', esc(pv.provenienza || '—')) +
       riga('Parametri della prova', esc(parProva || '—')) +
       riga('Scenario', esc(sc.nome)) + riga('Metodo', esc(P.NOMI_METODI[sc.metodo]) + (opz ? ' · ' + esc(opz) : '')) +
@@ -1678,7 +1678,7 @@
     const tavole = PANNELLI_STAMPA.map(id => cat.find(c => c.id === id)).filter(Boolean)
       .map(c => ({ id: c.id, titolo: c.titolo, ...cfgPannello(c, sc, r) }));
     for (let i = 0; i < tavole.length; i += 2) {
-      h += '<div class="st-h st-pagina">4. Profili · Tavola ' + (i / 2 + 1) + ' · ' + esc(pv.nome) + (pv.esempio ? ' · ESEMPIO SINTETICO' : '') + '</div>' +
+      h += '<div class="st-h st-pagina">4. Profili · Tavola ' + (i / 2 + 1) + ' · ' + esc(pv.nome) + (pv.esempio ? ' · ESEMPIO DIMOSTRATIVO' : '') + '</div>' +
         '<p class="st-nota">' + esc(S.pr.progetto.titolo) + ' · ' + esc(sc.nome) + '<br>' + esc(P.NOMI_METODI[sc.metodo]) + ' · Mw ' + fmt(sc.Mw) + ' · amax ' + fmt(sc.amax,3) + ' g · falda ' + fmt(sc.zFalda) + ' m</p><div class="st-grafici">' +
         tavole.slice(i,i+2).map(g => '<figure><img alt="' + esc(g.titolo) + '" src="' + Gr.immagineStampa(g.cfg, 400, 700) + '"><figcaption>' + esc(g.titolo) + (g.nota ? ' – ' + esc(g.nota) : '') + '</figcaption></figure>').join('') + '</div>' +
         '<p class="st-nota">' + legendaTavola(tavole.slice(i, i + 2).map(g => g.id)) + '</p>';

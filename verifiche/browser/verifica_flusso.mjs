@@ -1,7 +1,7 @@
 // GeoHub-LiquiSite — controllo nel browser del flusso demo e importazione (audit v1.0.0, §4 punti 6 e 9).
 // Copyright (C) 2026 Fabio Duronio — AGPL-3.0 con i termini aggiuntivi del file NOTICE.
 //
-// «Demo sintetica» calcola come «Esplora l'esempio»; gli altri scenari dell'esempio si calcolano
+// «Esempio dimostrativo» calcola come «Esplora l'esempio»; gli altri scenari dell'esempio si calcolano
 // quando si aprono; dopo «Salva la prova» il dialogo si chiude e propone il passaggio allo scenario.
 // File serviti da disco, rete esterna bloccata.
 // Uso: node verifiche/browser/verifica_flusso.mjs
@@ -44,7 +44,7 @@ await page.evaluate(() => { window.print = () => {}; });
 const scegli = (sel, v) => page.evaluate(([s, v]) => { const e = document.getElementById(s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, v]);
 const stato = () => page.evaluate(() => { const U = window.LiquiUI.stato; return { risultati: Object.keys(U.pr.risultati).length, attivo: U.pr.scenarioAttivo, calcolato: !!U.pr.risultati[U.pr.scenarioAttivo] }; });
 
-console.log('1. «Demo sintetica» calcola lo scenario attivo');
+console.log('1. «Esempio dimostrativo» calcola lo scenario attivo');
 {
   await page.click('#btnEsempio'); await page.waitForTimeout(500);
   const s = await stato();

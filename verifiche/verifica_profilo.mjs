@@ -285,7 +285,7 @@ console.log('7. Esportazione CSV');
   const val = righe[inizio + 1 + prima].split(';')[iFS];
   check('FS a precisione piena (virgola decimale)', Number(val.replace(',', '.')), rCpt.righe[prima].valori.FS);
   check('motore e firma nell\'intestazione', csv.includes(L.VERSIONE_MOTORE) && csv.includes(rCpt.firma), true);
-  check('esempio dichiarato', csv.includes('ESEMPIO SINTETICO'), true);
+  check('esempio dichiarato', csv.includes('ESEMPIO DIMOSTRATIVO'), true);
   const csv2 = X.csvRisultati(pr, cptu, sCpt, rCpt, { separatore: ',', decimale: '.' });
   check('separatore virgola: decimale punto', csv2.split('\r\n')[inizio + 1 + prima].split(',')[0], String(rCpt.righe[prima].z));
   check('numero negativo non trattato come formula', X.cella(-1.5, { separatore: ';', decimale: ',' }), '-1,5');

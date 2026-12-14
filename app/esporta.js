@@ -52,7 +52,7 @@
     riga(['# schema_version', SCHEMA_CSV]);
     riga(['# Progetto', progetto.progetto.titolo || '']);
     riga(['# Sito', progetto.progetto.sito || '']);
-    riga(['# Prova', prova.nome + ' (' + prova.tipo + ')' + (prova.esempio ? ' – ESEMPIO SINTETICO' : '')]);
+    riga(['# Prova', prova.nome + ' (' + prova.tipo + ')' + (prova.esempio ? ' – ESEMPIO DIMOSTRATIVO' : '')]);
     riga(['# Scenario', scenario.nome]);
     riga(['# Metodo', P.NOMI_METODI[scenario.metodo]]);
     riga(['# Mw', scenario.Mw, 'amax (g)', scenario.amax, 'falda (m)', scenario.zFalda]);

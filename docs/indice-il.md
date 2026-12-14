@@ -38,7 +38,7 @@ L'indice è **completo** solo se in 0–20 m non ci sono tratti ignoti; altrimen
 - Lettura mancante, vuoti di prova, tratti argillosi, SPT radi, input non validi.
 - Limiti di strato per le SPT: copertura ridotta allo strato, valore atteso su un caso analitico, limiti non validi rifiutati, nessun effetto sulle CPT.
 - Seconda implementazione per campionamento fitto (200 000 campioni) su 300 profili casuali: differenza massima ~6·10⁻¹³.
-- Collegamento con il profilo dell'esempio sintetico.
+- Collegamento con il profilo dell'esempio dimostrativo.
 
 - Casi pubblicati, solo indicativi (`verifiche/verifica_casi_pubblicati.mjs`): profili FL digitalizzati dalle Fig. 2 e 3 di Iwasaki et al. (1981). Showa Bridge Br. 1 (Tab. 1, PL 28,2): LiquiSite dà 20,9–42,2, perché la figura non ha FL sopra 2,5 m; estendendo il primo valore fino al piano campagna si ottiene 29,5. Nishi Oh-Hata-Cho (Tab. 1, PL 0,4): 0,11–1,07.
 
