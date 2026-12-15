@@ -165,9 +165,26 @@
     chart.update('none');
   }
 
-  /** Immagine PNG del grafico con sfondo bianco (titolo, assi, unità e legenda inclusi). */
-  function png(chart) {
-    return chart.toBase64Image('image/png', 1);
+  /**
+   * Immagine PNG del grafico con sfondo bianco (titolo, assi, unità e legenda inclusi).
+   * nota (facoltativa, v1.2): testo stampato sotto il grafico, per esempio la dichiarazione della prova DP convertita.
+   */
+  function png(chart, nota) {
+    if (!nota) return chart.toBase64Image('image/png', 1);
+    const src = chart.canvas, w = src.width, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    const fs = Math.max(12, Math.round(w / 55)), font = fs + 'px "IBM Plex Sans", Arial, sans-serif';
+    ctx.font = font;
+    const righe = [];
+    let r = '';
+    for (const p of String(nota).split(' ')) { const t = r ? r + ' ' + p : p; if (r && ctx.measureText(t).width > w - 20) { righe.push(r); r = p; } else r = t; }
+    if (r) righe.push(r);
+    const passo = Math.round(fs * 1.35);
+    cv.width = w; cv.height = src.height + righe.length * passo + 14;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(src, 0, 0);
+    ctx.font = font; ctx.fillStyle = '#7a4a00'; ctx.textBaseline = 'top';
+    righe.forEach((t, i) => ctx.fillText(t, 10, src.height + 6 + i * passo));
+    return cv.toDataURL('image/png');
   }
 
   /** Immagine PNG di dimensione fissa per la stampa (stessi dati e stessa configurazione). */

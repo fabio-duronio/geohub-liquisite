@@ -24,8 +24,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="LiquiSite: logo, descrizione e profilo del fattore di sicurezza di un esempio dimostrativo CPTU">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="vendor/ibm-plex/ibm-plex.css?v=1.1.1">
-<link rel="stylesheet" href="css/liquisite.css?v=1.1.1">
+<link rel="stylesheet" href="vendor/ibm-plex/ibm-plex.css?v=1.2.0">
+<link rel="stylesheet" href="css/liquisite.css?v=1.2.0">
 <script src="vendor/chart.js/chart.umd.js?v=4.4.4"></script>
 </head>
 <body>
@@ -100,6 +100,7 @@
           <div class="btn-row" style="margin-bottom:12px;">
             <button class="btn btn-sm" id="btnNuovaProva" type="button">Nuova prova…</button>
             <button class="btn btn-sm" id="btnDatiProva" type="button">Importa / incolla dati…</button>
+            <button class="btn btn-sm" id="btnSoilSite" type="button" title="Prova DP elaborata in SoilSite: N60,E riferito a E_R = 60 % (bozza)">Importa da SoilSite (DP)…</button>
             <button class="btn btn-sm" id="btnEliminaProva" type="button">Elimina</button>
           </div>
           <div id="provaCampi"></div>
@@ -183,6 +184,24 @@
   Basato su LiquiSite di Fabio Duronio, geologo — <a href="https://github.com/fabio-duronio/geohub-liquisite">github.com/fabio-duronio/geohub-liquisite</a> · licenza AGPL-3.0 con termini aggiuntivi (NOTICE).
 </footer>
 
+<!-- ================= IMPORTAZIONE DA SOILSITE (v1.2) ================= -->
+<dialog class="dlg" id="dlgSoilSite" aria-labelledby="ssTitolo">
+  <div class="dlg-head"><h2 id="ssTitolo">Importa una prova DP da SoilSite</h2><button class="btn btn-sm" type="button" data-chiudi-ss>Annulla</button></div>
+  <div class="dlg-body">
+    <p class="hint">Scegli il file <code>.soilsite.json</code> salvato da SoilSite. LiquiSite ricalcola N60,E con il codice di SoilSite 1.0.0 (β, N_SPT,eq e l'E_R dichiarato nella prova) e lo usa come N60 nel solo metodo di Boulanger &amp; Idriss (2014). Servono E_R del penetrometro, la sua origine e la motivazione. Strati, γ, FC e falda di progetto si inseriscono nello scenario di LiquiSite.</p>
+    <div class="field-row">
+      <div class="field"><label for="ssFile">File di SoilSite (.soilsite.json)</label><input type="file" id="ssFile" accept=".json,application/json"></div>
+      <div class="field"><label for="ssNome">Nome della prova</label><input type="text" id="ssNome"></div>
+    </div>
+    <div id="ssEsito" aria-live="polite"></div>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="ssRiepilogo" style="margin-right:auto;"></span>
+    <button class="btn" type="button" data-chiudi-ss>Annulla</button>
+    <button class="btn btn-primary" type="button" id="ssApplica" disabled>Conferma e salva la prova</button>
+  </div>
+</dialog>
+
 <!-- ================= IMPORTAZIONE ================= -->
 <dialog class="dlg" id="dlgImporta" aria-labelledby="dlgTitolo">
   <div class="dlg-head"><h2 id="dlgTitolo">Dati della prova</h2><button class="btn btn-sm" type="button" data-chiudi>Torna ai risultati</button></div>
@@ -232,23 +251,25 @@
   </div>
 </dialog>
 
-<script src="motore/liquisite.js?v=1.1.1"></script>
-<script src="motore/indici.js?v=1.1.1"></script>
-<script src="motore/cedimenti.js?v=1.1.1"></script>
-<script src="app/progetto.js?v=1.1.1"></script>
-<script src="dati/fusi-ntc2018.js?v=1.1.1"></script>
-<script src="app/esclusione.js?v=1.1.1"></script>
-<script src="app/profilo.js?v=1.1.1"></script>
-<script src="app/importa.js?v=1.1.1"></script>
-<script src="app/esporta.js?v=1.1.1"></script>
-<script src="app/esempio.js?v=1.1.1"></script>
-<script src="moduli/zs9.js?v=1.1.1"></script>
-<script src="dati/zs9-data.js?v=1.1.1"></script>
-<script src="app/magnitudo.js?v=1.1.1"></script>
-<script src="app/grafici.js?v=1.1.1"></script>
-<script src="app/ui.js?v=1.1.1"></script>
-<script src="app/workspace.js?v=1.1.1"></script>
-<script src="app/guida-importa.js?v=1.1.1"></script>
-<script src="app/import-workspace.js?v=1.1.1"></script>
+<script src="motore/liquisite.js?v=1.2.0"></script>
+<script src="motore/indici.js?v=1.2.0"></script>
+<script src="motore/cedimenti.js?v=1.2.0"></script>
+<script src="app/progetto.js?v=1.2.0"></script>
+<script src="dati/fusi-ntc2018.js?v=1.2.0"></script>
+<script src="app/esclusione.js?v=1.2.0"></script>
+<script src="app/profilo.js?v=1.2.0"></script>
+<script src="app/importa.js?v=1.2.0"></script>
+<script src="app/importa-soilsite.js?v=1.2.0"></script>
+<script src="app/esporta.js?v=1.2.0"></script>
+<script src="app/esempio.js?v=1.2.0"></script>
+<script src="moduli/zs9.js?v=1.2.0"></script>
+<script src="dati/zs9-data.js?v=1.2.0"></script>
+<script src="app/magnitudo.js?v=1.2.0"></script>
+<script src="app/grafici.js?v=1.2.0"></script>
+<script src="app/ui.js?v=1.2.0"></script>
+<script src="app/workspace.js?v=1.2.0"></script>
+<script src="app/guida-importa.js?v=1.2.0"></script>
+<script src="app/import-workspace.js?v=1.2.0"></script>
+<script type="module" src="app/soilsite-ponte.js?v=1.2.0"></script>
 </body>
 </html>

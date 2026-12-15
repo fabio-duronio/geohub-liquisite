@@ -31,6 +31,33 @@ Grandezza comune: CSR = 0,65 · (a_max/g) · (σ_v/σ'_v) · r_d, con a_max in s
 
 La relazione probabilistica da SPT degli stessi autori (Boulanger & Idriss 2012a) non è inclusa: per questo metodo la PL non è calcolata.
 
+### Prova DP convertita da SoilSite (dalla 1.2, motore 0.6.0)
+
+Ingresso di N₆₀,E da una prova penetrometrica dinamica (DP) elaborata in GeoHub-SoilSite, in bozza: stima di confronto, non una SPT misurata. Scelte approvate da Fabio il 15/12/2026 (scheda LiquiSite 1.2, S1–S10).
+
+| Passo | Formula | Fonte |
+|---|---|---|
+| β (per prova) | β = [m·g·h/(A·δ)]_DP / [m·g·h/(A·δ)]_SPT, con m′ = 0 nella DP e nella SPT (convenzione C1); SPT di riferimento 63,5 kg, 0,76 m, Ø 51 mm, 0,30 m | EN ISO 22476-2, Allegato E, eq. E.3; AGI 1977, §8.1 |
+| N_SPT,eq | β · N (N grezzo della lettura; valore solo se il tratto coincide con il passo entro 1 mm) | come sopra (SoilSite) |
+| N₆₀,E | N_SPT,eq · E_R / 60, con l'E_R del penetrometro DP dichiarato in SoilSite (origine e motivazione obbligatorie) | Skempton (1986), eq. 8 |
+| N₆₀ in LiquiSite | N₆₀ = N₆₀,E; C_E, C_B, C_R e C_S non si applicano | scelta S6 |
+| resto del metodo | C_N iterativo, Δ(N₁)₆₀, r_d, K_σ, MSF, CRR e FS come nella tabella sopra | B&I 2014 |
+
+- β, N_SPT,eq e N₆₀,E sono calcolati dal codice di SoilSite 1.0.0, copiato invariato in `vendor/soilsite-1.0.0` (impronte SHA-256 nella verifica `verifica_soilsite.mjs`). LiquiSite non ripete le formule.
+- Si prende N₆₀,E e non (N₁)₆₀,E: la normalizzazione a 100 kPa è una sola, quella iterativa del metodo (Eq. 2.15a, 2.15c), non anche il C_N di Youd & Idriss (2001) usato da SoilSite.
+- L'E_R del penetrometro DP applicato a N_SPT,eq è un'ipotesi di progetto; correzioni per aste, campionatore e foro non applicate; la validità delle correlazioni SPT per la punta conica non è generalmente provata (AGI 1977, §8.2.1).
+- L'attrito laterale sulle aste della DP, non misurato né corretto, aumenta N e quindi N₆₀,E e FS (verso non cautelativo); la EN ISO 22476-2 prevede la misura della coppia di rotazione delle aste per valutarlo.
+- Punti con (N₁)₆₀cs > 37 (oltre il campo della correlazione, soglia di LiquiSite): con la DP convertita sono «non valutati», non «non liquefacibili». È una scelta di rappresentazione legata alla conversione, non un giudizio di sicurezza: in IL contano 0 nel minimo e come liquefacibili (F = 1) nel massimo. Stampa e risultati riportano la sensibilità: di quanto cambierebbe IL se fossero trattati come liquefacibili (decisione di Fabio del 15/12/2026).
+- Solo Boulanger & Idriss (2014): Cetin et al. (2018) applica correzioni proprie e dà la PL. PL non calcolata.
+- Tensioni, FC e falda di progetto vengono dallo scenario di LiquiSite; la falda al momento della prova è riportata solo come informazione.
+- Criterio 3 (§7.11.3.4.2) non applicabile: la soglia (N₁)₆₀ > 30 riguarda la SPT misurata.
+- Indice IL: ogni lettura rappresenta il tratto fino a metà distanza dalle letture adiacenti, entro lo strato che la contiene (come per la SPT).
+- Strato di una lettura (SPT e DPEQ, dalla 1.2): la z è il fondo del tratto contato, quindi la lettura appartiene allo strato che contiene il tratto, intervallo (da, a]; il tetto del primo strato resta del primo strato. Vale per FC, limiti di strato in IL, criterio 3 ed esclusioni motivate. Per CPT e V_s resta [da, a).
+  Per la SPT la regola vale solo se z è la quota di fine prova (fondo dei 30 cm contati): esempio, certificato «SPT 6,00–6,45 m» → z = 6,45 m. Con la quota di inizio prova una prova vicina a un confine può essere attribuita allo strato sbagliato; la guida all'importazione e l'assunzione su IL lo dichiarano.
+- Criterio 3 con la DP convertita: in interfaccia e in stampa è «non applicabile», con il motivo; «non pertinente» resta riservato agli strati sopra la falda di verifica o oltre 20 m.
+- All'apertura del progetto si controlla che ogni N₆₀,E salvato sia uguale a β · N · E_R/60 con i valori della provenienza: un file modificato a mano si rifiuta e la prova va reimportata.
+- In stampa la provenienza riporta strumento DP (classe, maglio, caduta, area, passo, rivestimento), β e, per ogni lettura, N grezzo → N₆₀,E: il valore si ricostruisce dalla relazione.
+
 ## Boulanger & Idriss (2014) — CPT (punta elettrica, piezocono e punta meccanica)
 
 | Grandezza | Formula | Fonte |

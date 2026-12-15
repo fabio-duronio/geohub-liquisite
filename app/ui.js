@@ -8,7 +8,7 @@
  */
 (function () {
   'use strict';
-  const L = window.LiquiSite, P = window.LiquiProgetto, F = window.LiquiProfilo, I = window.LiquiImporta,
+  const L = window.LiquiSite, P = window.LiquiProgetto, F = window.LiquiProfilo, I = window.LiquiImporta, LS = window.LiquiSoilSite,
     X = window.LiquiEsporta, E = window.LiquiEsempio, Gr = window.LiquiGrafici, EX = window.LiquiEsclusione,
     MG = window.LiquiMagnitudo, Z9 = window.ZS9, Z9D = window.LiquiZS9Dati;
   const $ = (id) => document.getElementById(id);
@@ -142,7 +142,7 @@
       '<div class="chip"><span>Tipo</span><span>' + esc(P.TIPI_PROVA[pv.tipo].etichetta) + '</span></div>' +
       '<div class="chip"><span>Letture</span><span class="num">' + pv.dati.length + '</span></div>' +
       '<div class="chip"><span>Profondità indagata</span><span class="num">' + (zs.length ? fmt(Math.min(...zs) * fz) + ' – ' + fmt(Math.max(...zs) * fz) + ' m' : '–') + '</span></div>' +
-      '<div class="chip"><span>Colonne</span><span>' + pv.colonne.map(c => esc(P.ETICHETTE_COLONNE[c]) + ' [' + esc(pv.unita[c] || P.UNITA[c].interna) + ']').join(', ') + '</span></div></div>';
+      '<div class="chip"><span>Colonne</span><span>' + pv.colonne.map(c => esc(P.etichettaColonna(pv.tipo, c)) + ' [' + esc(pv.unita[c] || P.UNITA[c].interna) + ']').join(', ') + '</span></div></div>';
     const par = pv.parametri || {};
     if (pv.tipo === 'SPT') {
       h += '<div class="alert alert-warn">Inserire N della prova SPT originale, non N60 né (N1)60 già corretti. Il motore applica le correzioni indicate sotto. I colpi DPSH non sono N SPT.</div><div class="group-label">Attrezzatura SPT</div>' +
@@ -157,10 +157,12 @@
       h += '<div class="hint" style="margin-bottom:10px;">CPT a punta elettrica senza misura di u: q<sub>t</sub> = q<sub>c</sub> (assunzione dichiarata nei risultati).</div>';
     } else if (pv.tipo === 'CPTM') {
       h += '<div class="hint" style="margin-bottom:10px;">CPT a punta meccanica: q<sub>t</sub> = q<sub>c</sub>; q<sub>c</sub> e f<sub>s</sub> alla stessa quota, senza traslazioni né correzioni per peso delle aste o C<sub>t</sub>. q<sub>c1Ncs</sub> e soglia di I<sub>c</sub> sono corretti con Facciorusso et al. (2017): stima empirica, incertezza circa ±10 su q<sub>c1Ncs</sub>. PL non calcolata; criterio 3 non valutato. Banda ±1σ sul FS: ' + esc(F.DICITURA_BANDA_CPTM) + '.</div>';
+    } else if (pv.tipo === 'DPEQ') {
+      h += bloccoProvenienzaDpeq(pv, false);
     }
     h += '<div class="group-label">Unità dichiarate</div><div class="field-row">' + pv.colonne.map(c => {
       const opz = Object.keys(P.UNITA[c].fattori);
-      return '<div class="field"><label for="pvU_' + c + '">' + esc(P.ETICHETTE_COLONNE[c]) + '</label><select id="pvU_' + c + '" data-col="' + c + '"' + (opz.length < 2 ? ' disabled' : '') + '>' +
+      return '<div class="field"><label for="pvU_' + c + '">' + esc(P.etichettaColonna(pv.tipo, c)) + '</label><select id="pvU_' + c + '" data-col="' + c + '"' + (opz.length < 2 ? ' disabled' : '') + '>' +
         opz.map(u => '<option' + ((pv.unita[c] || P.UNITA[c].interna) === u ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select></div>';
     }).join('') + '</div>';
     box.innerHTML = h;
@@ -172,6 +174,31 @@
     num('pvCE', 'CE'); num('pvSporg', 'sporgenza'); num('pvCB', 'CB'); num('pvCS', 'CS'); num('pvAr', 'ar');
     if ($('pvSenzaRiv')) $('pvSenzaRiv').addEventListener('change', (e) => { pv.parametri.senzaRivestimento = e.target.checked; $('pvCS').disabled = e.target.checked; inputCambiato(); });
     box.querySelectorAll('select[data-col]').forEach(el => el.addEventListener('change', () => { pv.unita[el.dataset.col] = el.value; inputCambiato(); renderProva(); }));
+  }
+
+  /** Provenienza della prova DP convertita (v1.2, scheda S5, S9, S10): pannello della prova e stampa. */
+  function bloccoProvenienzaDpeq(pv, stampa) {
+    const s = pv.soilsite || {};
+    const n = (v) => isNum(v) ? fmt(v, v % 1 ? 1 : 0) : '–';
+    const righe = [['File di SoilSite', s.file], ['Prova (id, cantiere, data)', [s.idProva || '—', s.cantiere, s.dataProva].filter(Boolean).join(' · ')],
+      ['Strumento DP', LS.testoStrumento(s)],
+      ['Calcolo', (s.moduli || '—') + ' · convenzione ' + (s.convenzione || '—')],
+      ['E_R del penetrometro DP', n(s.ER) + ' % · ' + (s.ERorigine || '—') + ' · ' + (s.ERmotivazione || '—')],
+      ['Falda al momento della prova (solo informazione)', s.faldaProva ? (s.faldaProva.nonRilevata ? 'non rilevata' : isNum(s.faldaProva.quota) ? fmt(s.faldaProva.quota) + ' m dal p.c.' : 'non indicata') : '—'],
+      ['Letture importate', pv.dati.length + ' su ' + n(s.letture) + (s.escluse && s.escluse.length ? ' · ' + s.escluse.length + ' senza N60,E' : '')],
+      ['Importazione', (s.importatoIl || '—') + ' · SHA-256 del file ' + (s.sha256 ? (stampa ? s.sha256 : s.sha256.slice(0, 16) + '…') : '—')]];
+    const voce = (e) => fmt(e.z, 2) + ' m: ' + LS.grandezzeHtml(esc(e.motivo));
+    const ng = Array.isArray(s.nGrezzo) ? s.nGrezzo : [];
+    const letture = pv.dati.map((r, i) => fmt(r[0], 2) + ': ' + (isNum(ng[i]) ? fmt(ng[i], 0) : '–') + ' → ' + fmt(r[1], 2)).join('; ');
+    if (stampa) return '<table class="st-tab"><tbody>' + righe.map(([k, v]) => '<tr><th>' + LS.grandezzeHtml(esc(k)) + '</th><td>' + LS.grandezzeHtml(esc(v || '—')) + '</td></tr>').join('') +
+      '<tr><th>Letture importate (z [m]: N grezzo → N<sub>60,E</sub>)</th><td class="st-letture">' + letture + '</td></tr>' +
+      (s.escluse && s.escluse.length ? '<tr><th>Letture senza N<sub>60,E</sub> (fuori dalla verifica)</th><td>' + s.escluse.map(voce).join('; ') + '</td></tr>' : '') + '</tbody></table>' +
+      '<p class="st-nota st-dpeq"><b>Dichiarazione.</b> ' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE)) + '</p>';
+    return '<div class="alert alert-warn" id="pvDichiarazioneDpeq" style="margin-bottom:10px;"><span class="alert-title">Prova DP convertita da SoilSite (bozza)</span>' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE)) + '</div>' +
+      '<div class="group-label">Provenienza della prova</div><table class="data-table" id="pvProvenienzaDpeq" style="margin-bottom:10px;"><tbody>' +
+      righe.map(([k, v]) => '<tr><th scope="row" style="text-align:left;">' + LS.grandezzeHtml(esc(k)) + '</th><td class="txt" style="text-align:left;">' + LS.grandezzeHtml(esc(v || '—')) + '</td></tr>').join('') + '</tbody></table>' +
+      (s.escluse && s.escluse.length ? '<details style="margin-bottom:10px;"><summary>Letture senza N60,E (' + s.escluse.length + ')</summary><ul class="hint">' + s.escluse.map(e => '<li>' + voce(e) + '</li>').join('') + '</ul></details>' : '') +
+      '<div class="hint" style="margin-bottom:10px;">Per aggiornare i dati reimporta il file con «Importa / incolla dati…»: le letture N60,E non si modificano a mano.</div>';
   }
 
   $('selProva').addEventListener('change', (e) => {
@@ -405,7 +432,7 @@
   // D3: esclusione motivata dello strato dal calcolo di IL e cedimento (convenzione applicativa di GeoHub)
   // Nota sul diametro di riferimento di FC (audit §3.1 punto 2): interfaccia, guida all'importazione e stampa.
   const NOTA_FC = ' Se il certificato riporta il passante a un altro diametro (per esempio 0,063 mm), FC va letto sulla curva granulometrica a 0,075 mm: i due valori non coincidono.';
-  const inEscluso = (r, x) => !!(r.esclusioneStrati && r.esclusioneStrati.esclusi.some(e => x.z >= e.da && x.z < e.a));
+  const inEscluso = (r, x) => !!(r.esclusioneStrati && r.esclusioneStrati.esclusi.some(e => F.contieneZ(e, x.z, r.configurazione && r.configurazione.prova ? r.configurazione.prova.tipo : null, false, false)));
   function htmlEsclusioneStrato(s, i) {
     const on = s.escluso_motivatamente === true;
     const opz = Object.entries(EX.CRITERI_ESCLUSIONE).map(([k, v]) => '<option value="' + k + '"' + (s.criterio === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
@@ -531,6 +558,10 @@
   }
   function bloccoIL(ind, aggiornato) {
     if (!ind || !aggiornato) return '';
+    if (ind.stato === 'calcolato' && ind.sensibilitaDpeq) return bloccoILBase(ind) + '<div class="hint" id="ilSensibilitaDpeq">' + esc(F.testoSensibilitaDpeq(ind.sensibilitaDpeq)) + '</div>';
+    return bloccoILBase(ind);
+  }
+  function bloccoILBase(ind) {
     if (ind.stato !== 'calcolato') return '<div class="blocco-il"><b>Indice IL (Iwasaki): ' + esc(testoIL(ind)) + '</b></div>';
     const sp = ind.spessori;
     return '<div class="blocco-il"><div><span class="eyebrow">INDICE DEL POTENZIALE DI LIQUEFAZIONE · IWASAKI · 0–20 m</span>' +
@@ -583,6 +614,7 @@
       kpi += bloccoIL(r.indiceIL, aggiornato);
       kpi += bloccoCedimenti(r.cedimenti, aggiornato);
     }
+    if (r && r.stato === 'calcolato' && prova() && prova().tipo === 'DPEQ') kpi = '<div class="alert alert-warn" id="kpiDpeq"><span class="alert-title">Prova DP convertita da SoilSite: FS e IL in bozza</span>' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE_BREVE)) + '</div>' + kpi;
     box.innerHTML = crumb + kpi;
     const b = $('riepStato');
     b.innerHTML = st === 'aggiornato' ? (r.stato === 'calcolato' ? '<span class="badge badge-ok">risultati aggiornati</span>' : '<span class="badge badge-err">input non validi</span>')
@@ -636,7 +668,7 @@
   const COL = { ink: '#111827', blu: '#1e4e8c', grigio: '#5f6b7a', bruno: '#9a4410', verde: '#1f6b45', viola: '#6b3fa0' };
 
   function catalogoPannelli(pv, sc, r) {
-    const cpt = pv.tipo === 'CPTE' || pv.tipo === 'CPTU' || pv.tipo === 'CPTM', spt = pv.tipo === 'SPT';
+    const cpt = pv.tipo === 'CPTE' || pv.tipo === 'CPTU' || pv.tipo === 'CPTM', spt = pv.tipo === 'SPT' || pv.tipo === 'DPEQ', dpeq = pv.tipo === 'DPEQ';
     const p = [];
     const s = (chiave, nome, colore, sorgente = 'valori', tratteggio = false) => ({ chiave, nome, colore, sorgente, tratteggio });
     if (cpt) {
@@ -647,14 +679,15 @@
         nota: 'Oltre la soglia il metodo non si applica (non è un\'esclusione normativa).' });
       p.push({ id: 'qc1N', titolo: 'Resistenza normalizzata', etichettaX: 'qc1N, qc1Ncs [–]', serie: [s('qc1N', 'qc1N', COL.grigio, 'valori', true), s('qc1Ncs', 'qc1Ncs', COL.ink)], def: true, cifre: 1 });
     } else if (spt) {
-      p.push({ id: 'N', titolo: 'N SPT (misurato)', etichettaX: 'N [colpi/30 cm]', serie: [s('N', 'N', COL.ink, 'ingresso')], def: true, cifre: 0 });
+      p.push(dpeq ? { id: 'N', titolo: 'N60,E (DP convertita da SoilSite, bozza)', etichettaX: 'N60,E [colpi/30 cm]', serie: [s('N', 'N60,E', COL.ink, 'ingresso')], def: true, cifre: 1 }
+        : { id: 'N', titolo: 'N SPT (misurato)', etichettaX: 'N [colpi/30 cm]', serie: [s('N', 'N', COL.ink, 'ingresso')], def: true, cifre: 0 });
       p.push({ id: 'N160', titolo: 'Resistenza normalizzata', etichettaX: '(N1)60, (N1)60cs [–]', serie: [s('N160', '(N1)60', COL.grigio, 'valori', true), s('N160cs', '(N1)60cs', COL.ink)], def: true, cifre: 1 });
     } else {
       p.push({ id: 'Vs', titolo: 'Vs (misurata) e Vs1', etichettaX: 'Vs, Vs1 [m/s]', serie: [s('Vs', 'Vs', COL.ink, 'ingresso'), s('Vs1', 'Vs1', COL.grigio, 'valori', true)], def: true, cifre: 0 });
     }
     const crr = sc.metodo === 'kayen2013Vs' ? 'CRR15' : 'CRR';
     p.push({ id: 'csrcrr', titolo: 'Domanda e resistenza', etichettaX: 'CSR, CRR [–]', serie: [s('CSR', 'CSR (sito)', '#bd3c3c', 'valori', true), s(crr, sc.metodo === 'kayen2013Vs' ? 'CRR PL 15 % (sito)' : 'CRR (sito)', '#218273')], def: true, cifre: 3, xMin: 0, xMax: 1 });
-    p.push({ id: 'FS', titolo: 'Fattore di sicurezza', etichettaX: 'FS [–]', serie: [s('FS', 'FS', COL.blu)], rif: [{ x: 1, etichetta: 'FS = 1' }].concat(F.fsRiferimento(sc) === null ? [] : [{ x: F.fsRiferimento(sc), etichetta: 'FS rif ' + fmt(F.fsRiferimento(sc)) }]), xMin: 0, xMax: 3, def: true, cifre: 2, nota: 'Rosso: FS < 1; ambra: FS tra 1 e il riferimento ' + fmt(F.fsRiferimento(sc)) + '; verde tenue: oltre. Confronto puntuale, non giudizio di sicurezza del sito.' });
+    p.push({ id: 'FS', titolo: dpeq ? 'Fattore di sicurezza (bozza)' : 'Fattore di sicurezza', etichettaX: 'FS [–]', serie: [s('FS', 'FS', COL.blu)], rif: [{ x: 1, etichetta: 'FS = 1' }].concat(F.fsRiferimento(sc) === null ? [] : [{ x: F.fsRiferimento(sc), etichetta: 'FS rif ' + fmt(F.fsRiferimento(sc)) }]), xMin: 0, xMax: 3, def: true, cifre: 2, nota: 'Rosso: FS < 1; ambra: FS tra 1 e il riferimento ' + fmt(F.fsRiferimento(sc)) + '; verde tenue: oltre. Confronto puntuale, non giudizio di sicurezza del sito.' });
     if (sc.metodo !== 'bi2014Spt' && pv.tipo !== 'CPTM') p.push({ id: 'PL', titolo: 'Probabilità PL', etichettaX: 'PL [–]', serie: [s('PL', 'PL', COL.ink)], xMin: 0, xMax: 1, def: false, cifre: 3, nota: F.METODI[sc.metodo].notaPL });
     const ind = r && r.indiceIL;
     if (ind && ind.stato === 'calcolato') {
@@ -737,7 +770,8 @@
     h += '<div class="legend-note"><span><span class="sw" style="color:#2f7dd6;border-top-style:dashed;"></span>falda di verifica</span>' +
       '<span><span class="sw" style="color:#aab8c8;"></span>limiti degli strati</span>' +
       '<span><span class="sw dash" style="color:#5f6b7a;"></span>riferimento</span>' +
-      (continuo ? '<span>Le interruzioni non indicano sicurezza: consultare stati e avvisi.</span>' : '<span><span class="sw dot" style="color:#1e4e8c;"></span>SPT: punti discreti, non uniti.</span>') + '</div>';
+      (continuo ? '<span>Le interruzioni non indicano sicurezza: consultare stati e avvisi.</span>' : '<span><span class="sw dot" style="color:#1e4e8c;"></span>' + (pv.tipo === 'DPEQ' ? 'DP convertita: letture discrete, non unite.' : 'SPT: punti discreti, non uniti.') + '</span>') + '</div>';
+    if (pv.tipo === 'DPEQ') h += '<p class="scope-note" id="profiliDpeq"><b>Prova DP convertita da SoilSite (bozza).</b> ' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE)) + '</p>';
     h += '<p class="scope-note">' + (sc.metodo === 'bi2014Cpt' ? 'Cedimento post-sismico da CPT (Zhang et al. 2002) nella tavola «Cedimenti»; spostamenti laterali non calcolati.' : 'Cedimenti post-sismici: calcolati solo con prove CPT; spostamenti laterali non calcolati.') + ' La probabilità PL, ove disponibile, è puntuale e non è l’indice IL.</p>';
     h += '<div class="sel-detail" id="dettaglioSel">Seleziona un punto su un grafico o una riga in tabella.</div>';
     if (sc.metodo === 'bi2014Cpt') h += '<div class="sbt-card"><div class="sbt-chart"><canvas id="cv-sbt" role="img" aria-label="Carta di comportamento CPT"></canvas></div>' +
@@ -762,7 +796,7 @@
     }));
     box.querySelectorAll('[data-png]').forEach(el => el.addEventListener('click', () => {
       const g = S.grafici.find(x => x.id === el.dataset.png);
-      if (g) scarica(Gr.png(g.chart), nomeFile('profilo-' + g.id, 'png'), true);
+      if (g) scarica(Gr.png(g.chart, pv.tipo === 'DPEQ' ? LS.DICHIARAZIONE_BREVE : null), nomeFile('profilo-' + g.id, 'png'), true);
     }));
     if (sc.metodo === 'bi2014Cpt' && $('cv-sbt')) {
       const chart = Gr.cartaSBT($('cv-sbt'), cfgSBT(r, sc));
@@ -860,7 +894,7 @@
 
     if (S.sottotab === 'originali') {
       const iz = pv.colonne.indexOf('z');
-      h += '<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">#</th>' + pv.colonne.map(c => '<th scope="col">' + esc(P.ETICHETTE_COLONNE[c]) + '<span class="u">[' + esc(pv.unita[c] || P.UNITA[c].interna) + ']</span></th>').join('') + '</tr></thead><tbody>' +
+      h += '<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">#</th>' + pv.colonne.map(c => '<th scope="col">' + esc(P.etichettaColonna(pv.tipo, c)) + '<span class="u">[' + esc(pv.unita[c] || P.UNITA[c].interna) + ']</span></th>').join('') + '</tr></thead><tbody>' +
         pv.dati.map((riga, i) => [riga, i]).filter(([riga]) => inIntervallo(iz >= 0 ? riga[iz] : null)).map(([riga, i]) => '<tr data-indice="' + i + '"' + (S.selezione === i ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td>' + riga.map((v, j) => '<td>' + (v === null ? '–' : fmt(v, j === iz ? 2 : (F.G[pv.colonne[j]] || {}).cifre ?? 2)) + '</td>').join('') + '</tr>').join('') +
         '</tbody></table></div><div class="hint" style="margin-top:6px;">Dati come inseriti, nelle unità dichiarate. «–» = dato mancante.</div>';
     } else if (!r || r.stato !== 'calcolato') {
@@ -879,7 +913,7 @@
       }).join('') + '</tr></thead><tbody>' +
         righeFiltrate(r, sc).map(x => '<tr data-indice="' + x.indice + '" class="' + (S.selezione === x.indice ? 'hl ' : '') + (x.stato !== 'calcolato' || inEscluso(r, x) ? 'muted' : '') + '"><td>' + fmt(x.z) + '</td>' + cols.map(k => {
           if (k === 'letturaFS' && inEscluso(r, x) && x.stato === 'calcolato') return '<td class="txt">FS ' + fmt(F.valoreRisultato(x, 'FS'), 2) + ' · non considerato (strato escluso motivatamente)' + (F.valoreRisultato(x, 'FS') < 1 ? ' · FS < 1: metodi tarati su terreni granulari' : '') + '</td>';
-          if (k === 'letturaFS') { const fs = F.valoreRisultato(x, 'FS'); return '<td class="txt">' + (fs === null ? (x.codice === 'IC_OLTRE_SOGLIA' ? 'FS N.A. · escluso per comportamento argilloso' : x.codice === 'OLTRE_CAMPO_ADDENSAMENTO' ? 'FS non calcolato · molto addensato, non liquefacibile' : 'Non valutabile: vedere motivo') : (() => { const rf = F.fsRiferimento(sc); return '<span class="esito-chip ' + (fs < 1 ? 'esito-critico' : rf === null ? 'esito-neutro' : fs < rf ? 'esito-attesa' : 'esito-neutro') + '">' + (fs < 1 ? 'FS < 1 · domanda > resistenza' : rf === null ? 'FS ≥ 1 · riferimento da correggere' : fs < rf ? '1 ≤ FS < ' + fmt(rf) + ' · margine inferiore al riferimento' : 'FS ≥ ' + fmt(rf) + ' · margine ≥ riferimento') + '</span>'; })()) + '</td>'; }
+          if (k === 'letturaFS') { const fs = F.valoreRisultato(x, 'FS'); return '<td class="txt">' + (fs === null ? (x.codice === 'IC_OLTRE_SOGLIA' ? 'FS N.A. · escluso per comportamento argilloso' : x.codice === 'OLTRE_CAMPO_ADDENSAMENTO' ? 'FS non calcolato · molto addensato, non liquefacibile' : x.codice === 'OLTRE_CAMPO_DP_CONVERTITA' ? 'FS non calcolato · oltre il campo (DP convertita): non valutato, non è un giudizio di non liquefacibilità' : 'Non valutabile: vedere motivo') : (() => { const rf = F.fsRiferimento(sc); return '<span class="esito-chip ' + (fs < 1 ? 'esito-critico' : rf === null ? 'esito-neutro' : fs < rf ? 'esito-attesa' : 'esito-neutro') + '">' + (fs < 1 ? 'FS < 1 · domanda > resistenza' : rf === null ? 'FS ≥ 1 · riferimento da correggere' : fs < rf ? '1 ≤ FS < ' + fmt(rf) + ' · margine inferiore al riferimento' : 'FS ≥ ' + fmt(rf) + ' · margine ≥ riferimento') + '</span>'; })()) + '</td>'; }
           if (k === 'stato') return '<td><span class="stato-tag ' + esc(x.stato) + '">' + esc(F.ETICHETTE_STATI[x.stato] || x.stato) + '</span></td>';
           if (k === 'motivo') return '<td class="txt" title="' + esc(x.motivo || '') + '">' + esc([x.codice ? (F.MOTIVI_BREVI[x.codice] || x.codice) : null, ...x.avvisi.map(a => a.codice)].filter(Boolean).join(' · ')) + '</td>';
           if (k === 'origineFC') return '<td class="txt" style="min-width:120px;">' + esc(x.origineFC || '–') + '</td>';
@@ -890,7 +924,8 @@
           return '<td>' + fmt(v, (F.G[k] || {}).cifre ?? 3) + '</td>';
         }).join('') + '</tr>').join('') + '</tbody></table></div>';
       h += '<div class="hint" style="margin-top:6px;">' + esc(M.notaFS) + ' ' + esc(pv.tipo === 'CPTM' ? F.NOTA_PL_CPTM : M.notaPL) + ' «–» = non calcolato o non applicabile (mai zero).' +
-        (pv.tipo === 'CPTM' && S.sottotab !== 'intermedi' ? ' FS −1σ e FS +1σ: ' + esc(F.DICITURA_BANDA_CPTM) + '; «oltre il campo» se q<sub>c1Ncs</sub> + 10 supera 211.' : '') + '</div>';
+        (pv.tipo === 'CPTM' && S.sottotab !== 'intermedi' ? ' FS −1σ e FS +1σ: ' + esc(F.DICITURA_BANDA_CPTM) + '; «oltre il campo» se q<sub>c1Ncs</sub> + 10 supera 211.' : '') +
+        (pv.tipo === 'DPEQ' ? ' Prova DP convertita: N<sub>60</sub> = N<sub>60,E</sub> da SoilSite; lunghezza delle aste e CR (come CE, CB e CS) non applicati («–»); FS in bozza.</div><div class="hint" id="tabelleDpeq" style="margin-top:6px;">' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE)) : '') + '</div>';
     }
     box.innerHTML = h;
     const tot = S.sottotab === 'originali' ? pv.dati.length : (r && r.stato === 'calcolato' ? r.righe.length : 0);
@@ -909,6 +944,7 @@
   const MAX_CONFRONTO = 6;
   const SIMBOLI_CONFRONTO = ['circle', 'rect', 'triangle', 'rectRot', 'star', 'crossRot'];
   function renderConfronto() {
+    const nomeConf = (s) => esc(s.nome) + (provaDi(s) && provaDi(s).tipo === 'DPEQ' ? ' <span class="badge badge-stale">DP convertita, bozza</span>' : '');
     distruggiGrafici();
     const box = $('pan-confronto');
     if (S.pr.scenari.length === 0) { box.innerHTML = '<div class="empty">Nessuno scenario.</div>'; return; }
@@ -916,7 +952,7 @@
     if (S.confronto.length === 0 && scenario()) S.confronto = [scenario().id];
     let h = '<div class="hint" style="margin-bottom:8px;">Scegli da 2 a ' + MAX_CONFRONTO + ' scenari (per creare una variante usa «Duplica» e modifica falda, a<sub>max</sub> o M<sub>w</sub>).</div><div class="scen-list" role="group" aria-label="Scenari a confronto">' +
       S.pr.scenari.map(s => '<label><input type="checkbox" data-conf="' + esc(s.id) + '"' + (S.confronto.includes(s.id) ? ' checked' : '') + (!S.confronto.includes(s.id) && S.confronto.length >= MAX_CONFRONTO ? ' disabled' : '') + '>' +
-        '<span class="scen-dot" style="background:' + esc(s.colore) + '"></span>' + esc(s.nome) + ' <span class="hint">(' + esc(provaDi(s) ? provaDi(s).nome : '?') + ')</span></label>').join('') + '</div>';
+        '<span class="scen-dot" style="background:' + esc(s.colore) + '"></span>' + nomeConf(s) + ' <span class="hint">(' + esc(provaDi(s) ? provaDi(s).nome : '?') + ')</span></label>').join('') + '</div>';
     h += '<div class="btn-row" style="margin-bottom:12px;"><button class="btn btn-sm btn-primary" type="button" id="btnCalcolaConf">Calcola gli scenari selezionati</button></div>';
     const sel = S.confronto.map(id => S.pr.scenari.find(s => s.id === id));
     const stati = sel.map(s => statoRisultato(s));
@@ -935,22 +971,23 @@
         if (A.provaId !== B.provaId) continue;
         const d = F.confrontaDominio(risultatoDi(A), risultatoDi(B));
         if (d.uguale) continue;
-        const parte = (n, s) => n + (n === 1 ? ' profondità ha' : ' profondità hanno') + ' un FS solo in «' + esc(s.nome) + '»';
+        const parte = (n, s) => n + (n === 1 ? ' profondità ha' : ' profondità hanno') + ' un FS solo in «' + nomeConf(s) + '»';
         avvisi.push(['warn', 'Stessa prova, punti calcolati diversi: ' + [d.soloA.length ? parte(d.soloA.length, A) : '', d.soloB.length ? parte(d.soloB.length, B) : ''].filter(Boolean).join('; ') +
           (A.zFalda !== B.zFalda ? ' (falde di verifica diverse: ' + fmt(A.zFalda) + ' e ' + fmt(B.zFalda) + ' m).' : '.') + ' Nei tratti calcolati in un solo scenario il confronto dei FS non è possibile.']);
       }
     }
+    if (sel.some(s => provaDi(s) && provaDi(s).tipo === 'DPEQ')) avvisi.push(['warn', 'Scenari su prova DP convertita (segnati «DP convertita, bozza»): ' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE_BREVE))]);
     h += avvisi.map(([t, m]) => '<div class="alert alert-' + t + '">' + m + '</div>').join('');
     h += '<div class="panel" style="border:1px solid var(--line); margin-top:12px; padding:8px;"><div class="profile-head"><span></span><button class="btn-link" type="button" id="pngConf">PNG</button></div>' +
       '<div class="chart-wide"><canvas id="cvConf" role="img" aria-label="FS sovrapposti degli scenari"></canvas></div><div class="profile-note" id="notaConf"></div></div>';
     h += '<div class="section-title">Parametri</div><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Scenario</th><th scope="col">Prova</th><th scope="col">Metodo</th>' + '<th scope="col">Mw<span class="u">&nbsp;</span></th>' + '<th scope="col">amax<span class="u">[g]</span></th><th scope="col">falda<span class="u">[m]</span></th><th scope="col">stato</th></tr></thead><tbody>' +
-      sel.map((s, i) => '<tr><td><span class="scen-dot" style="background:' + esc(s.colore) + '"></span> ' + esc(s.nome) + '</td><td class="txt">' + esc(provaDi(s) ? provaDi(s).nome : '?') + '</td><td class="txt">' + esc(P.NOMI_METODI[s.metodo]) + '</td><td>' + fmt(s.Mw) + '</td><td>' + fmt(s.amax, 3) + '</td><td>' + fmt(s.zFalda) + '</td><td class="txt">' + (stati[i] === 'aggiornato' ? 'aggiornato' : stati[i] === 'assente' ? 'non calcolato' : 'non aggiornato') + '</td></tr>').join('') + '</tbody></table></div>';
+      sel.map((s, i) => '<tr><td><span class="scen-dot" style="background:' + esc(s.colore) + '"></span> ' + nomeConf(s) + '</td><td class="txt">' + esc(provaDi(s) ? provaDi(s).nome : '?') + '</td><td class="txt">' + esc(P.NOMI_METODI[s.metodo]) + '</td><td>' + fmt(s.Mw) + '</td><td>' + fmt(s.amax, 3) + '</td><td>' + fmt(s.zFalda) + '</td><td class="txt">' + (stati[i] === 'aggiornato' ? 'aggiornato' : stati[i] === 'assente' ? 'non calcolato' : 'non aggiornato') + '</td></tr>').join('') + '</tbody></table></div>';
     h += '<div class="section-title">Riepilogo dei risultati</div><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Scenario</th><th scope="col">FS minimo</th><th scope="col">a z<span class="u">[m]</span></th><th scope="col">estensione analizzata<span class="u">[m]</span></th><th scope="col">punti calcolati</th><th scope="col">intervalli non calcolati</th><th scope="col" style="text-align:left;">avvisi</th></tr></thead><tbody>' +
       sel.map((s, i) => {
         const r = risultatoDi(s);
-        if (stati[i] !== 'aggiornato' || !r || r.stato !== 'calcolato') return '<tr><td>' + esc(s.nome) + '</td><td colspan="6" class="txt">' + (r && r.stato !== 'calcolato' && stati[i] === 'aggiornato' ? 'input non validi' : 'da calcolare') + '</td></tr>';
+        if (stati[i] !== 'aggiornato' || !r || r.stato !== 'calcolato') return '<tr><td>' + nomeConf(s) + '</td><td colspan="6" class="txt">' + (r && r.stato !== 'calcolato' && stati[i] === 'aggiornato' ? 'input non validi' : 'da calcolare') + '</td></tr>';
         const q = r.riepilogo;
-        return '<tr><td><span class="scen-dot" style="background:' + esc(s.colore) + '"></span> ' + esc(s.nome) + '</td><td>' + (q.fsMin ? fmt(q.fsMin.FS) : '–') + '</td><td>' + (q.fsMin ? fmt(q.fsMin.z) : '–') + '</td><td>' +
+        return '<tr><td><span class="scen-dot" style="background:' + esc(s.colore) + '"></span> ' + nomeConf(s) + '</td><td>' + (q.fsMin ? fmt(q.fsMin.FS) : '–') + '</td><td>' + (q.fsMin ? fmt(q.fsMin.z) : '–') + '</td><td>' +
           (q.estensioneAnalizzata ? fmt(q.estensioneAnalizzata.da, 1) + '–' + fmt(q.estensioneAnalizzata.a, 1) : '–') + '</td><td>' + esc((q.conteggi.calcolato || 0) + ' / ' + q.punti) + '</td><td>' + esc(q.intervalliNonCalcolati.length) + '</td><td class="txt">' +
           esc(q.avvisi.map(a => a.codice + ' (' + a.n + ')').join(', ') || '—') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -972,7 +1009,7 @@
       fuori += sr.punti.filter(p => p.x > 3).length;
       zMax = Math.max(zMax, Math.ceil((r.riepilogo.profonditaIndagata ? r.riepilogo.profonditaIndagata.a : 0) + 0.5));
       // oltre i 4 colori degli scenari le serie si distinguono per simbolo e tratteggio
-      serie.push({ nome: s.nome, colore: s.colore, tratteggio: i % 2 === 1, stilePunto: SIMBOLI_CONFRONTO[i % SIMBOLI_CONFRONTO.length], soloPunti: !F.METODI[s.metodo].continuo, segmenti: sr.segmenti });
+      serie.push({ nome: s.nome + (provaDi(s) && provaDi(s).tipo === 'DPEQ' ? ' (DP convertita, bozza)' : ''), colore: s.colore, tratteggio: i % 2 === 1, stilePunto: SIMBOLI_CONFRONTO[i % SIMBOLI_CONFRONTO.length], soloPunti: !F.METODI[s.metodo].continuo, segmenti: sr.segmenti });
     }
     if (serie.length) {
       const att = scenario();
@@ -986,7 +1023,7 @@
       const metodi = [...new Set(sel.map(s => s.metodo))];
       if (metodi.length > 1) $('notaConf').textContent += ' I FS di metodi diversi non sono omogenei: ' + metodi.map(m => F.METODI[m].notaFS.replace(/\.$/, '')).join('; ') + '. Il confronto è puntuale, non un giudizio di sicurezza del sito.';
       if (falde.length === 1) { chart.options.plugins.linee.falda = falde[0]; chart.update('none'); }
-      $('pngConf').addEventListener('click', () => scarica(Gr.png(chart), nomeFile('confronto-FS', 'png'), true));
+      $('pngConf').addEventListener('click', () => scarica(Gr.png(chart, sel.some(s => provaDi(s) && provaDi(s).tipo === 'DPEQ') ? LS.DICHIARAZIONE_BREVE : null), nomeFile('confronto-FS', 'png'), true));
     } else {
       $('notaConf').textContent = 'Nessuno scenario calcolato e aggiornato tra quelli selezionati.';
     }
@@ -997,12 +1034,15 @@
   // ---------------------------------------------------------------------------
   const ICONE_ESITO = {
     escluso: ['ok', '✓', 'criterio soddisfatto'], non_escluso: ['no', '✕', 'criterio non soddisfatto'],
-    non_dimostrato: ['att', '!', 'esclusione non dimostrata'], non_pertinente: ['na', '—', 'non pertinente']
+    non_dimostrato: ['att', '!', 'esclusione non dimostrata'], non_pertinente: ['na', '—', 'non pertinente'],
+    // v1.2 (audit finale, voce 1): «non applicabile» = criterio non valutabile con questa prova, da non confondere con «non pertinente»
+    non_applicabile: ['na', '—', 'non applicabile']
   };
   function iconaCriterio(c) {
     if (c.soddisfatto === true) return ICONE_ESITO.escluso;
     if (c.soddisfatto === false) return ICONE_ESITO.non_escluso;
-    if (c.stato === 'non_pertinente' || c.stato === 'non_applicabile') return ICONE_ESITO.non_pertinente;
+    if (c.stato === 'non_applicabile') return ICONE_ESITO.non_applicabile;
+    if (c.stato === 'non_pertinente') return ICONE_ESITO.non_pertinente;
     return ICONE_ESITO.non_dimostrato;
   }
   const icona = (i) => '<span class="escl-ico escl-' + i[0] + '" title="' + esc(i[2]) + '" aria-label="' + esc(i[2]) + '">' + i[1] + '</span>';
@@ -1056,7 +1096,7 @@
         '<div><b>' + fmt(x.da) + '–' + fmt(x.a) + ' m</b><span>' + esc(x.descrizione || 'strato ' + (x.indice + 1)) +
         (x.criteriEscludenti.length ? ' · criterio ' + x.criteriEscludenti.join(' e ') : '') + '</span></div></button></li>';
     }
-    albero += '</ul><p class="hint">✓ soddisfatto · ✕ non soddisfatto · ! da completare o non dimostrato · — non pertinente (sopra falda di verifica o oltre 20 m)</p></div>';
+    albero += '</ul><p class="hint">✓ soddisfatto · ✕ non soddisfatto · ! da completare o non dimostrato · — non pertinente (sopra falda di verifica o oltre 20 m) o non applicabile (criterio non valutabile con la prova scelta, motivo nel dettaglio)</p></div>';
 
     // dettaglio dello strato
     let dett = '<div class="escl-dettaglio">';
@@ -1294,7 +1334,7 @@
     const bozza = bozzeImportazione.get(chiaveBozza);
     const riprendi = bozza && bozza.progetto === S.pr;
     $('dlgTitolo').textContent = modo === 'nuova' ? 'Nuova prova' : 'Dati della prova «' + (pv ? pv.nome : '') + '»';
-    $('imTipo').innerHTML = Object.keys(P.TIPI_PROVA).map(t => '<option value="' + t + '">' + esc(P.TIPI_PROVA[t].etichetta) + '</option>').join('');
+    $('imTipo').innerHTML = Object.keys(P.TIPI_PROVA).filter(t => !P.TIPI_PROVA[t].soloDaSoilSite).map(t => '<option value="' + t + '">' + esc(P.TIPI_PROVA[t].etichetta) + '</option>').join('');
     $('imTipo').disabled = modo !== 'nuova';
     if (modo === 'nuova') {
       $('imTipo').value = 'CPTU'; $('imNome').value = ''; $('imTesto').value = '';
@@ -1403,8 +1443,87 @@
     document.querySelector('[data-open-section="secScenario"]').click(); // stessa apertura del pulsante «Scenario»
   });
   $('btnChiudiAvvisoProva').addEventListener('click', () => { $('avvisoProvaSalvata').hidden = true; });
+  // ---------------------------------------------------------------------------
+  // Importazione di una prova DP da SoilSite (v1.2, scheda S2–S5)
+  // ---------------------------------------------------------------------------
+  const SS = { modo: 'nuova', esito: null, nomeScritto: false };
+  const MAX_FILE_SOILSITE = 10 * 1048576;
+  function apriSoilSite(modo) {
+    SS.modo = modo; SS.esito = null; SS.nomeScritto = modo === 'sostituisci';
+    $('ssFile').value = '';
+    $('ssNome').value = modo === 'sostituisci' && prova() ? prova().nome : '';
+    $('ssTitolo').textContent = modo === 'sostituisci' && prova() ? 'Reimporta da SoilSite la prova «' + prova().nome + '»' : 'Importa una prova DP da SoilSite';
+    renderSoilSite();
+    $('dlgSoilSite').showModal();
+  }
+  function renderSoilSite() {
+    const e = SS.esito, box = $('ssEsito');
+    $('ssApplica').disabled = !(e && e.ok);
+    if (!e) { box.innerHTML = ''; $('ssRiepilogo').textContent = ''; return; }
+    let h = '';
+    if (e.errori.length) h += '<div class="alert alert-danger" id="ssErrori"><span class="alert-title">File non importabile</span><ul>' + e.errori.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+    if (e.avvisi.length) h += '<div class="alert alert-warn">' + e.avvisi.map(esc).join('<br>') + '</div>';
+    const pvAtt = SS.modo === 'sostituisci' ? prova() : null;
+    if (e.ok && pvAtt && pvAtt.soilsite && pvAtt.soilsite.idProva !== e.soilsite.idProva)
+      h += '<div class="alert alert-warn" id="ssIdDiverso"><span class="alert-title">Prova diversa da quella importata</span>Il file contiene la prova «' + esc(e.soilsite.idProva || '—') + '», la prova attuale viene da «' + esc(pvAtt.soilsite.idProva || '—') + '». Confermando, i dati vengono sostituiti.</div>';
+    if (e.ok) {
+      const s = e.soilsite;
+      h += '<div class="alert alert-warn" id="ssDichiarazione"><span class="alert-title">Dichiarazione (obbligatoria in stampa)</span>' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE)) + '</div>';
+      h += '<div class="group-label">Provenienza</div><table class="data-table"><tbody>' + [
+        ['Prova', [s.idProva || '—', s.cantiere, s.dataProva].filter(Boolean).join(' · ')],
+        ['E_R del penetrometro DP', fmt(s.ER, s.ER % 1 ? 1 : 0) + ' % · ' + s.ERorigine + ' · ' + s.ERmotivazione],
+        ['β (SoilSite)', isNum(e.info.beta) ? fmt(e.info.beta, 3) : '—'],
+        ['Falda al momento della prova (solo informazione)', s.faldaProva.nonRilevata ? 'non rilevata' : isNum(s.faldaProva.quota) ? fmt(s.faldaProva.quota) + ' m dal p.c.' : 'non indicata'],
+        ['Strati in SoilSite (solo informazione, non copiati)', e.info.strati.length ? e.info.strati.map(x => (isNum(x.da) ? fmt(x.da) : '?') + '–' + (isNum(x.a) ? fmt(x.a) : '?') + ' m ' + x.natura).join('; ') : 'nessuno']
+      ].map(([k, v]) => '<tr><th scope="row" style="text-align:left;">' + esc(k) + '</th><td class="txt" style="text-align:left;">' + esc(v) + '</td></tr>').join('') + '</tbody></table>';
+      h += '<div class="group-label" style="margin-top:10px;">Prime letture importate</div><div class="table-scroll" style="max-height:200px;"><table class="data-table" id="ssAnteprima"><thead><tr><th>z<span class="u">[m]</span></th><th>N60,E<span class="u">[colpi/30 cm]</span></th></tr></thead><tbody>' +
+        e.dati.slice(0, 15).map(r => '<tr><td>' + fmt(r[0], 2) + '</td><td>' + fmt(r[1], 1) + '</td></tr>').join('') + '</tbody></table></div>';
+    }
+    if (e.escluse && e.escluse.length) h += '<details style="margin-top:10px;" id="ssEscluse"><summary>Letture senza N60,E (' + e.escluse.length + ')</summary><ul class="hint">' + e.escluse.map(x => '<li>' + fmt(x.z, 2) + ' m: ' + esc(x.motivo) + '</li>').join('') + '</ul></details>';
+    box.innerHTML = h;
+    $('ssRiepilogo').textContent = e.ok ? e.dati.length + ' letture con N60,E' + (e.escluse.length ? ', ' + e.escluse.length + ' escluse' : '') : '';
+  }
+  $('ssFile').addEventListener('change', (ev) => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    if (f.size > MAX_FILE_SOILSITE) { SS.esito = { ok: false, errori: ['File troppo grande (' + Math.round(f.size / 1048576) + ' MB): una prova DP di SoilSite occupa pochi kB; il limite è ' + (MAX_FILE_SOILSITE / 1048576) + ' MB.'], avvisi: [] }; renderSoilSite(); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      SS.esito = LS.leggiFile(rd.result, f.name, window.LiquiSoilSiteCalcolo, P.sha256);
+      // nome proposto dal file valido (id della prova o nome del file), finché non lo scrive il geologo
+      if (SS.esito.ok && (!SS.nomeScritto || !$('ssNome').value.trim())) $('ssNome').value = SS.esito.soilsite.idProva || f.name.replace(/(\.soilsite)?\.json$/i, '');
+      renderSoilSite();
+    };
+    rd.readAsText(f);
+  });
+  $('ssNome').addEventListener('input', () => { SS.nomeScritto = true; });
+  $('dlgSoilSite').querySelectorAll('[data-chiudi-ss]').forEach(b => b.addEventListener('click', () => $('dlgSoilSite').close()));
+  $('ssApplica').addEventListener('click', () => {
+    const e = SS.esito; if (!e || !e.ok) return;
+    let pv;
+    const nome = $('ssNome').value.trim();
+    if (SS.modo === 'nuova' || !prova() || prova().tipo !== 'DPEQ') {
+      pv = P.nuovaProva('DPEQ', nome || null);
+      S.pr.prove.push(pv); S.pr.provaAttiva = pv.id;
+      const sc = P.nuovoScenario(pv, null, S.pr.scenari.length);
+      MG.applicaProposta(sc, proposta());
+      S.pr.scenari.push(sc); S.pr.scenarioAttivo = sc.id;
+    } else pv = prova();
+    pv.colonne = ['z', 'N']; pv.unita = { z: 'm', FC: '%', N: P.UNITA.N.interna };
+    pv.dati = e.dati.map(r => r.slice()); pv.soilsite = P.copia(e.soilsite); pv.esempio = false;
+    if (nome) pv.nome = nome;
+    // aggiornata anche alla reimportazione, salvo testo scritto dal geologo (audit finale, voce 5)
+    if (!pv.provenienza || /^SoilSite, file /.test(pv.provenienza)) pv.provenienza = 'SoilSite, file ' + e.soilsite.file;
+    S.selezione = null; S.pannelli = null;
+    $('dlgSoilSite').close();
+    renderTutto();
+    $('testoProvaSalvata').textContent = 'Prova «' + pv.nome + '» importata da SoilSite. Inserisci strati, γ, FC e falda di progetto nello scenario, poi calcola.';
+    $('avvisoProvaSalvata').hidden = false;
+    $('btnVaiScenario').focus();
+  });
+  $('btnSoilSite').addEventListener('click', () => apriSoilSite('nuova'));
+
   $('btnNuovaProva').addEventListener('click', () => apriImporta('nuova'));
-  $('btnDatiProva').addEventListener('click', () => apriImporta('sostituisci'));
+  $('btnDatiProva').addEventListener('click', () => (prova() && prova().tipo === 'DPEQ' ? apriSoilSite('sostituisci') : apriImporta('sostituisci')));
 
   // ---------------------------------------------------------------------------
   // Progetto: nuovo, esempio, apri, salva
@@ -1614,7 +1733,7 @@
   function stampaEsclusione(pv, sc, r) {
     const v = EX.valutaEsclusione(L, pv, sc, r && r.stato === 'calcolato' ? r : null);
     const d = EX.datiEsclusione(sc);
-    const es = (c) => c.soddisfatto === true ? 'soddisfatto' : c.soddisfatto === false ? 'non soddisfatto' : (c.stato === 'non_pertinente' || c.stato === 'non_applicabile') ? 'non pertinente' : 'non dimostrato';
+    const es = (c) => c.soddisfatto === true ? 'soddisfatto' : c.soddisfatto === false ? 'non soddisfatto' : c.stato === 'non_applicabile' ? 'non applicabile' + (c.motivo ? ' (' + esc(c.motivo) + ')' : '') : c.stato === 'non_pertinente' ? 'non pertinente' : 'non dimostrato';
     const ESITI = { escluso: 'verifica omessa (§7.11.3.4.2)', non_escluso: 'verifica necessaria', non_dimostrato: 'esclusione non dimostrata', non_pertinente: 'non pertinente' };
     let h = '<div class="st-h">2. Verifica preliminare (NTC 2018 §7.11.3.4.2)</div>' +
       '<p class="st-nota"><b>' + esc(v.esito.titolo) + '.</b> ' + esc(v.esito.testo) + '</p><table class="st-tab"><tbody>' +
@@ -1641,6 +1760,7 @@
     if (pv.tipo === 'SPT') parProva = 'CE ' + fmt(par.CE) + '; CB ' + fmt(par.CB) + '; ' + (par.senzaRivestimento ? 'campionatore senza rivestimento' : 'CS ' + fmt(par.CS)) + '; sporgenza aste ' + fmt(par.sporgenza) + ' m';
     else if (pv.tipo === 'CPTU') parProva = 'rapporto d\'area ar ' + (isNum(par.ar) ? fmt(par.ar) : 'non indicato (0,8 predefinito)');
     else if (pv.tipo === 'CPTE') parProva = 'qt = qc (nessuna misura di u)';
+    else if (pv.tipo === 'DPEQ') parProva = 'N60 = N60,E da SoilSite (bozza); CE, CB, CR e CS non applicati; vedi «Provenienza della prova (SoilSite)»';
     else if (pv.tipo === 'CPTM') parProva = 'punta meccanica: qt = qc; qc e fs alla stessa quota; qc1Ncs e soglia Ic corretti con Facciorusso, Madiai, Vannucchi (2017), Bull. Earthquake Eng. 15(9), Eq. 2 e 3 (σ circa 10 su qc1Ncs); PL non calcolata; criterio 3 non valutato';
     let opz = '';
     if (sc.metodo === 'bi2014Cpt') opz = 'soglia Ic ' + fmt(sc.opzioni.IcSoglia) + '; CFC ' + fmt(sc.opzioni.CFC);
@@ -1656,6 +1776,7 @@
       riga('Scenario', esc(sc.nome)) + riga('Metodo', esc(P.NOMI_METODI[sc.metodo]) + (opz ? ' · ' + esc(opz) : '')) +
       riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('amax in superficie', fmt(sc.amax, 3) + ' g – ' + esc(P.provenienzaAmax(sc).testo)) + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
       (sc.note ? riga('Note e fonti dei parametri', esc(sc.note)) : '') + '</tbody></table>';
+    if (pv.tipo === 'DPEQ') h += '<p class="st-nota"><b>Provenienza della prova (SoilSite)</b></p>' + bloccoProvenienzaDpeq(pv, true);
     h += '<table class="st-tab num"><thead><tr><th>da [m]</th><th>a [m]</th><th>γ [kN/m³]</th><th>γsat [kN/m³]</th><th>FC [%]</th><th>descrizione</th></tr></thead><tbody>' +
       sc.strati.map(s => '<tr><td>' + fmt(s.da) + '</td><td>' + fmt(s.a) + '</td><td>' + fmt(s.gamma, 1) + '</td><td>' + fmt(s.gammaSat, 1) + '</td><td>' + (isNum(s.FC) ? fmt(s.FC, 0) : '–') + '</td><td style="text-align:left;">' + esc(s.descrizione || '') + '</td></tr>').join('') + '</tbody></table>' +
       '<p class="st-nota st-nota-fc">FC = passante al setaccio da 0,075 mm [%].' + NOTA_FC + '</p>';
@@ -1665,12 +1786,12 @@
       riga('Profondità indagata', q.profonditaIndagata ? fmt(q.profonditaIndagata.da) + ' – ' + fmt(q.profonditaIndagata.a) + ' m' : '–') +
       riga('Estensione analizzata', q.estensioneAnalizzata ? fmt(q.estensioneAnalizzata.da) + ' – ' + fmt(q.estensioneAnalizzata.a) + ' m' : '–') +
       riga('Punti calcolati', esc((q.conteggi.calcolato || 0) + ' su ' + q.punti)) +
-      riga('FS minimo calcolato', q.fsMin ? fmt(q.fsMin.FS) + ' a z = ' + fmt(q.fsMin.z) + ' m' : '–') +
+      riga('FS minimo calcolato' + (pv.tipo === 'DPEQ' ? ' (bozza, DP convertita)' : ''), q.fsMin ? fmt(q.fsMin.FS) + ' a z = ' + fmt(q.fsMin.z) + ' m' : '–') +
       (q.fsMin && 'FSmeno1s' in q.fsMin ? riga('Banda ±1σ al FS minimo (CPT a punta meccanica)', esc(F.testoBandaFsMin(q.fsMin))) : '') +
       (q.fs0 ? riga('Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', esc(F.testoFs0(q.fs0))) : '') +
       riga('FS di riferimento', fmt(F.fsRiferimento(sc)) + ' · punti calcolati con FS < 1: ' + nFS(r, 1) + '; con FS < ' + fmt(F.fsRiferimento(sc)) + ': ' + nFS(r, F.fsRiferimento(sc))) +
       (r.cedimenti && r.cedimenti.stato === 'calcolato' ? riga('Cedimento post-sismico da CPT (Zhang et al. 2002, 0–20 m)', esc(testoCedimento(r.cedimenti)) + (r.cedimenti.completo ? '' : ' — copertura incompleta: contributo nullo nel valore inferiore, deformazione della curva limite ' + fmt(r.cedimenti.epsLimite, 2) + ' % nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)')) : '') +
-      riga('Indice IL (Iwasaki, 0–20 m, senza classi)', r.indiceIL ? esc(testoIL(r.indiceIL)) + (r.indiceIL.stato === 'calcolato' && !r.indiceIL.completo ? ' — copertura incompleta: ' + fmt(r.indiceIL.spessori.ignoto, 2) + ' m senza risultato, con contributo nullo nel valore inferiore e contributo massimo del modello nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)' : '') : '–') +
+      riga('Indice IL (Iwasaki, 0–20 m, senza classi)' + (pv.tipo === 'DPEQ' ? ' (bozza, DP convertita)' : ''), r.indiceIL ? esc(testoIL(r.indiceIL)) + (r.indiceIL.stato === 'calcolato' && !r.indiceIL.completo ? ' — copertura incompleta: ' + fmt(r.indiceIL.spessori.ignoto, 2) + ' m senza risultato, con contributo nullo nel valore inferiore e contributo massimo del modello nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)' : '') : '–') +
       (r.esclusioneStrati && r.esclusioneStrati.esclusi.length && r.indiceIL && r.indiceIL.stato === 'calcolato' ? riga('Strati esclusi motivatamente (convenzione applicativa di GeoHub, F = 0 in IL, εv = 0 nel cedimento)', fmt(r.indiceIL.spessori.escluso, 2) + ' m: ' + r.esclusioneStrati.esclusi.map(e => fmt(e.da, 2) + '–' + fmt(e.a, 2) + ' m, ' + esc(e.etichetta) + ' — ' + esc(e.motivazione)).join('; ')) : '') +
       riga('Intervalli non calcolati', q.intervalliNonCalcolati.length ? q.intervalliNonCalcolati.map(i => fmt(i.da) + '–' + fmt(i.a) + ' m: ' + esc(i.codice && F.MOTIVI_BREVI[i.codice] ? F.MOTIVI_BREVI[i.codice] : F.ETICHETTE_STATI[i.stato])).join('; ') : 'nessuno') +
       '</tbody></table><p class="st-nota"><b>Criterio di verifica e scelta del coefficiente di sicurezza.</b> ' + esc(F.criterioFS(sc)) + '</p><p class="st-nota">Il FS minimo non descrive da solo la risposta del sito. ' + esc(q.notaFS) + ' ' + esc(q.notaPL) + '</p>';
@@ -1679,6 +1800,7 @@
       .map(c => ({ id: c.id, titolo: c.titolo, ...cfgPannello(c, sc, r) }));
     for (let i = 0; i < tavole.length; i += 2) {
       h += '<div class="st-h st-pagina">4. Profili · Tavola ' + (i / 2 + 1) + ' · ' + esc(pv.nome) + (pv.esempio ? ' · ESEMPIO DIMOSTRATIVO' : '') + '</div>' +
+        (pv.tipo === 'DPEQ' ? '<p class="st-nota st-dpeq">' + LS.grandezzeHtml(esc(LS.DICHIARAZIONE_TAVOLA)) + '</p>' : '') +
         '<p class="st-nota">' + esc(S.pr.progetto.titolo) + ' · ' + esc(sc.nome) + '<br>' + esc(P.NOMI_METODI[sc.metodo]) + ' · Mw ' + fmt(sc.Mw) + ' · amax ' + fmt(sc.amax,3) + ' g · falda ' + fmt(sc.zFalda) + ' m</p><div class="st-grafici">' +
         tavole.slice(i,i+2).map(g => '<figure><img alt="' + esc(g.titolo) + '" src="' + Gr.immagineStampa(g.cfg, 400, 700) + '"><figcaption>' + esc(g.titolo) + (g.nota ? ' – ' + esc(g.nota) : '') + '</figcaption></figure>').join('') + '</div>' +
         '<p class="st-nota">' + legendaTavola(tavole.slice(i, i + 2).map(g => g.id)) + '</p>';
@@ -1688,13 +1810,13 @@
       Gr.immagineDa(Gr.cartaSBT, cfgSBT(r, sc), 640, 560) + '"></figure>' + tabellaZoneSBT(r) +
       '<p class="st-nota">Strumento di lettura della prova, non entra nel calcolo. Zone 2–7 delimitate da Ic (Robertson e Wride 1998, Tab. 1, da Robertson 1990); le zone 1, 8 e 9 non sono definite da Ic e non sono rappresentate.</p>';
     h += '<div class="st-h st-pagina">' + (sbt ? '6' : '5') + '. Avvisi, assunzioni e limiti</div><ul class="st-lista">' +
-      q.avvisi.map(a => '<li><b>' + esc(a.codice) + '</b> (' + esc(a.n) + ' punti, z ' + fmt(a.zDa) + '–' + fmt(a.zA) + ' m): ' + esc(a.messaggio) + '</li>').join('') +
-      q.assunzioni.map(a => '<li>Assunzione: ' + esc(a.descrizione) + (a.n ? ' (' + esc(a.n) + ' punti)' : '') + '</li>').join('') +
+      q.avvisi.map(a => '<li><b>' + esc(a.codice) + '</b> (' + esc(a.n) + ' punti, z ' + fmt(a.zDa) + '–' + fmt(a.zA) + ' m): ' + LS.grandezzeHtml(esc(a.messaggio)) + '</li>').join('') +
+      q.assunzioni.map(a => '<li>Assunzione: ' + LS.grandezzeHtml(esc(a.descrizione)) + (a.n ? ' (' + esc(a.n) + ' punti)' : '') + '</li>').join('') +
       MG.statoMagnitudo(sc, proposta()).avvisi.map(a => '<li><b>Magnitudo.</b> ' + esc(a.testo) + '</li>').join('') +
       (r.avvisiEsclusione || []).map(a => '<li><b>Strati esclusi.</b> ' + esc(a.messaggio) + '</li>').join('') +
       (r.avvisiScenario || []).map(a => '<li><b>Dati dello scenario.</b> ' + esc(a.messaggio) + '</li>').join('') +
       '<li>Profondità oltre ' + fmt(q.profonditaIndagata ? q.profonditaIndagata.a : 0) + ' m non indagate; un intervallo non calcolato non è un intervallo sicuro.</li>' +
-      (r.indiceIL && r.indiceIL.stato === 'calcolato' ? r.indiceIL.assunzioni.map(a => '<li><b>Indice IL.</b> ' + esc(a.descrizione) + '</li>').join('') + '<li><b>Indice IL.</b> ' + esc(r.indiceIL.fonte) + '</li>' : '') +
+      (r.indiceIL && r.indiceIL.stato === 'calcolato' ? r.indiceIL.assunzioni.map(a => '<li><b>Indice IL.</b> ' + LS.grandezzeHtml(esc(a.descrizione)) + '</li>').join('') + '<li><b>Indice IL.</b> ' + esc(r.indiceIL.fonte) + '</li>' : '') +
       (r.cedimenti && r.cedimenti.stato === 'calcolato' ? r.cedimenti.assunzioni.concat(r.cedimenti.avvisi.map(a => ({ descrizione: a.messaggio }))).map(a => '<li><b>Cedimento.</b> ' + esc(a.descrizione) + '</li>').join('') + '<li>Cedimento: ' + esc(r.cedimenti.fonte) + '</li>' : '<li>Cedimenti post-sismici: calcolati solo con prove CPT.</li>') +
       '<li>Spostamenti laterali: non calcolati.</li></ul>';
     h += '<div class="st-piede"><span>GeoHub-LiquiSite ' + esc(P.VERSIONE_APP) + ' · motore ' + esc(r.versioneMotore) + ' · calcolato il ' + esc(new Date(r.calcolatoIl).toLocaleString('it-IT')) + ' · indici ' + esc(versioniModuli().indici) + ' · cedimenti ' + esc(versioniModuli().cedimenti) + ' · ZS9 ' + esc(versioniModuli().zs9) + ' · firma input ' + esc(P.firmaBreve(r.firma)) + ' · firma rapporto ' + esc(P.firmaBreve(P.firmaRapporto(pv, sc, versioniModuli()))) + ' (SHA-256: primi 16 caratteri di 64; firma completa nel CSV)</span><span>Basato su LiquiSite di Fabio Duronio, geologo</span></div>';
