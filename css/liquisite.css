@@ -103,10 +103,13 @@ details.collapse > .panel-body{border-top:1px solid var(--line); padding:14px 16
 table.edit-table{width:100%; border-collapse:collapse; font-size:12.5px; table-layout:fixed;}
 table.edit-table th{font-weight:500; color:var(--slate-600); text-align:left; padding:3px 3px 5px; font-size:11.5px; white-space:nowrap;}
 table.edit-table td{padding:2px 3px;}
-table.edit-table tr.r2 td{padding-bottom:9px; border-bottom:1px solid var(--line);}
+table.edit-table tr.r2 td{padding-bottom:4px;}
+table.edit-table tr.r3 td{padding-bottom:9px; border-bottom:1px solid var(--line);}
 table.edit-table tr.r1 td{padding-top:7px;}
-table.edit-table input{width:100%; min-width:0; border:1px solid #cdd3da; border-radius:6px; font-family:var(--font-mono);}
+table.edit-table input:not([type=checkbox]){width:100%; min-width:0; border:1px solid #cdd3da; border-radius:6px; font-family:var(--font-mono);}
 table.edit-table input.txt{font-family:var(--font-ui);}
+table.edit-table input[type=checkbox]{width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent);}
+table.edit-table label.chk{display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--slate-600); cursor:pointer;}
 table.edit-table input[aria-invalid="true"]{border-color:var(--danger); background:var(--danger-bg);}
 .edit-scroll{overflow-x:auto;}
 
@@ -322,7 +325,7 @@ dialog.dlg::backdrop{background:rgba(11,21,33,.45);}
 .field input[inputmode="decimal"]{font-family:var(--font-mono);min-width:0;}
 .edit-scroll{max-width:100%;overscroll-behavior-x:contain;}
 table.edit-table{min-width:580px;}
-table.edit-table input{min-height:36px;font-size:13px;padding:7px 8px;}
+table.edit-table input:not([type=checkbox]){min-height:36px;font-size:13px;padding:7px 8px;}
 .lettura-esito{padding:10px 14px;border-left:3px solid currentColor;font-size:12px;line-height:1.6;}
 .lettura-esito b{display:block;font-size:13px;}
 .lettura-esito span{display:block;color:var(--slate-600);}
