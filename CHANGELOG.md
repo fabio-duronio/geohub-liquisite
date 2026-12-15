@@ -2,11 +2,36 @@
 
 La versione dell'app e quella del motore di calcolo sono distinte: l'app è indicata in alto e nel piè di pagina della stampa insieme al motore.
 
-## Non rilasciato
+## App 1.2.0 — 2026-12-15
 
-Solo testi. **Nessuna formula cambia e nessun risultato cambia.**
+Ingresso di N60,E da SoilSite (scheda LiquiSite 1.2, approvata da Fabio il 15/12/2026; correzioni dell'audit indipendente decise da Fabio lo stesso giorno). Motore di innesco 0.5.0 → 0.6.0 (ingresso N60 diretto in Boulanger & Idriss 2014 SPT): le formule non cambiano. La firma degli input comprende la versione del motore: i risultati calcolati con la 1.1.x risultano «non aggiornati» e vanno ricalcolati. Moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati. Formato del progetto 3 → 4; `schema_version` del CSV invariato (2). Controlli al rilascio: 2087 (1762 JavaScript + 325 nel browser), tutti superati.
 
-- **«Sintetico» sostituito da «dimostrativo»**: il termine non è chiaro in italiano. «Esempio dimostrativo» (pulsante in alto), «Esplora l'esempio dimostrativo» (schermata iniziale), avvisi, etichetta accanto alla prova, stampa e CSV («ESEMPIO DIMOSTRATIVO, dati inventati»), titolo e provenienza dell'esempio, README e documenti. Le voci delle versioni già pubblicate restano com'erano.
+- **Importa da SoilSite (DP)**: si apre il file `.soilsite.json` di una prova DP; N60,E = N_SPT,eq · E_R/60 (Skempton 1986, eq. 8), con N_SPT,eq = β · N (EN ISO 22476-2, Allegato E, eq. E.3, convenzione C1), ricalcolato con il codice di SoilSite 1.0.0 copiato invariato in `vendor/soilsite-1.0.0` (impronte SHA-256 nelle verifiche). Si accetta solo una prova DP con E_R, origine e motivazione; CPTM, schemi diversi, file malformati o oltre 10 MB si rifiutano con il motivo; N negativo esclude la lettura con motivo esplicito. Anteprima con dichiarazione, provenienza, letture escluse con il motivo e prime letture; avviso se si reimporta una prova con un altro id.
+- **Tipo di prova DPEQ** («DP convertita da SoilSite (N60,E, bozza)»): colonna N = N60,E, FC solo dagli strati dello scenario; provenienza salvata nel progetto (file, prova, strumento DP, β, N grezzo di ogni lettura, moduli, convenzione C1, E_R con origine e motivazione, data, impronta del file, letture escluse); si aggiorna solo reimportando il file. Nome del file e data dell'importazione non entrano nella firma: reimportare lo stesso file lascia i risultati aggiornati. Non disponibile nell'importazione CSV.
+- **Calcolo**: solo Boulanger & Idriss (2014) da SPT con N60 = N60,E; C_E, C_B, C_R e C_S non applicati; restano C_N iterativo, Δ(N1)60, r_d, K_σ, MSF e CRR. Avviso «N60_DA_DP_CONVERTITA» su ogni punto, anche sopra falda; tensioni e falda dallo scenario. PL non calcolata; Cetin 2018 non ammesso.
+- **Punti oltre il campo con la DP convertita** ((N1)60cs > 37): «non valutati», non «non liquefacibili»; scelta di rappresentazione legata alla conversione, non giudizio di sicurezza. In IL contano 0 nel minimo e come liquefacibili nel massimo; nota di sensibilità «se trattati come liquefacibili, IL cambierebbe di +X» nei risultati e in stampa.
+- **Strato di una lettura SPT e DPEQ: intervallo (da, a]** (vale per entrambi i tipi): la z è il fondo del tratto contato, quindi una lettura sul confine appartiene allo strato sopra, in cui cade il suo tratto (prima allo strato sotto). Vale per FC, limiti di strato in IL, criterio 3 ed esclusioni motivate; il tetto del primo strato resta del primo strato. **Con la SPT cambiano FS e IL solo per le prove esattamente su un confine di strato**; l'esempio dimostrativo non cambia. CPT e V_s invariati ([da, a)).
+- **Criterio 3** non applicabile alla prova DP convertita (la soglia (N1)60 > 30 riguarda la SPT misurata).
+- **Dichiarazione** (con l'attrito laterale sulle aste, non cautelativo, e la misura della coppia prevista dalla EN ISO 22476-2) nel pannello della prova, sotto profili e tabelle, nel riepilogo, nei PNG e nel confronto (versione breve, scenari segnati «DP convertita, bozza»), in stampa (riquadro «Provenienza della prova (SoilSite)» con strumento, β, letture N grezzo → N60,E e letture escluse; FS minimo e IL marcati «bozza»; nota breve in ogni tavola; assunzione IL propria della DP) e nel CSV (riga in coda all'intestazione e colonna «N60,E (da SoilSite, bozza)»). Grandezze con i pedici nell'interfaccia e in stampa.
+- **Stampa, assunzioni su FC** (difetto della 1.1.x, anche con la SPT): le assunzioni si raggruppano per codice e descrizione, quindi FC diversi per strato restano voci distinte (prima compariva solo il primo strato).
+- **Verifiche**: nuove `verifica_soilsite.mjs` (impronte, importazione, file sporchi, formato 4, calcolo, confini di strato, punti non valutati e sensibilità di IL, criterio 3, CSV), `verifica_dpeq.py` (seconda implementazione indipendente della catena β → N60,E → tensioni → B&I 2014 su 301 casi) e, nel browser, `verifica_soilsite_browser.mjs` (dialogo, calcolo, profili, PNG, tabelle, confronto, stampa, CSV, salvataggio, riapertura e reimportazione); `verifica_formato.mjs`, `verifica_cptm_banda.mjs`, `verifica_il.mjs`, `verifica_casuale.mjs` e, nel browser, `verifica_cptm.mjs` aggiornate (formato 4, strato secondo il tipo di prova).
+- **Testi**: «sintetico» sostituito da «dimostrativo» (pulsante in alto, schermata iniziale, avvisi, etichetta accanto alla prova, stampa e CSV, titolo e provenienza dell'esempio, README e documenti; già in main dopo la 1.1.1); nel README il confronto tra scenari è «fino a 6» (come dalla 1.1.1).
+- **Versione**: app 1.2.0 e parametri `?v=` di `index.html` portati a 1.2.0.
+
+### Correzioni dell'audit finale (15/12/2026; solo testi, messaggi e controlli di coerenza, nessuna formula cambiata)
+
+Correzioni di testo:
+- **Criterio 3 con la DP convertita**: «non applicabile», con il motivo, in interfaccia e in stampa (prima la stampa scriveva «non pertinente», che si riferisce a strati sopra falda o oltre 20 m).
+- **Quota della SPT**: la guida all'importazione (avviso quando si sceglie il tipo SPT, con esempio «SPT 6,00–6,45 m» → z = 6,45 m) e l'assunzione su IL dichiarano che z è la quota di fine prova, cioè il fondo dei 30 cm contati, condizione della regola (da, a].
+- **Guida all'importazione**: la sezione sulle prove DP indica «Importa da SoilSite (DP)» al posto di «percorso DPSH non supportato».
+
+Migliorie:
+- Stampa: pedici anche negli avvisi, nelle assunzioni, nelle etichette della provenienza e nei motivi delle letture escluse; FC degli strati con la virgola decimale (anche per gli altri tipi di prova); nelle tavole un rimando al §1 al posto di «Dichiarazione completa in stampa».
+- Reimportazione da un file con un altro nome: «Provenienza dei dati» si aggiorna, salvo un testo scritto dal geologo.
+- Apertura del progetto: ogni N60,E salvato deve essere uguale a β · N · E_R/60 con i valori della provenienza; un file modificato a mano si rifiuta con l'indicazione di reimportare la prova.
+- File di SoilSite con un campo «tipo_prova» inatteso: messaggio chiaro, non più contraddittorio.
+
+Rinviata (decisione di Fabio): **avviso per tratto contato a cavallo di un confine di strato** (miglioria 8). Serve una soglia che tenga conto della precisione delle quote; criterio da decidere in `docs/sviluppo.md`, «Rinvii decisi».
 
 ## App 1.1.1 — 2026-12-09
 

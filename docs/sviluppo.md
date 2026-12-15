@@ -93,15 +93,19 @@ Limiti che ne derivano: senza `frame-ancestors` (non valido nel `<meta>`) e senz
 
 **Versioni**: la versione dell'app (`VERSIONE_APP` in `app/progetto.js`) e quella del motore (`VERSIONE_MOTORE` in `motore/liquisite.js`) sono distinte. La versione del motore entra nella firma degli input: se cambia, i risultati salvati diventano «non aggiornati».
 
-## Formato del progetto (JSON, `versioneFormato` 3)
+## Formato del progetto (JSON, `versioneFormato` 4)
 
 ```
-{ formato: 'geohub-liquisite-progetto', versioneFormato: 3,
+{ formato: 'geohub-liquisite-progetto', versioneFormato: 4,
   progetto: { titolo, sito, lat, lon, noteZS9, autore, note },   // lat, lon: gradi decimali o null
-  prove: [{ id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS', provenienza, esempio,
+  prove: [{ id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS'|'DPEQ', provenienza, esempio,
             unita: { z: 'm'|'cm', qc: 'MPa'|'kPa', fs: 'kPa'|'MPa', u2: 'kPa'|'MPa', … },
             colonne: ['z', …], dati: [[numero|null, …]],
-            parametri: { CE, CB, CS, sporgenza, senzaRivestimento | ar } }],
+            parametri: { CE, CB, CS, sporgenza, senzaRivestimento | ar },
+            soilsite?: { file, idProva, cantiere, dataProva, moduli, convenzione, ER, ERorigine, ERmotivazione,
+                         sha256, importatoIl, versioneSchema, letture, faldaProva: { quota, nonRilevata },
+                         escluse: [{ z, motivo }], strumento: { classe, m, h, A, passo, angolo, rivestimento },
+                         beta, nGrezzo: [N per lettura importata] } }],   // solo DPEQ: colonne z, N (= N60,E), nessuna FC
   scenari: [{ id, nome, colore, provaId, metodo, Mw, amax, zFalda,
               strati: [{ da, a, gamma, gammaSat, FC|null, descrizione }],
               opzioni: { Vs12, IcSoglia, CFC, FSrif },
@@ -114,7 +118,8 @@ Limiti che ne derivano: senza `frame-ancestors` (non valido nel `<meta>`) e senz
   provaAttiva, scenarioAttivo }
 ```
 
-- **Versione del formato.** Dalla 1.1 il file dichiara `versioneFormato` 3 (tipo di prova `CPTM`) e chi scrive scrive sempre 3; nella 1.0.2 era 2. I file di formato 1 (1.0.0–1.0.1) e 2 (1.0.2) si aprono come sono e al salvataggio successivo diventano formato 3. Motivo del passaggio a 3: la 1.0.2 che apre un file con una prova CPTM risponde «aggiorna l'app» invece di «tipo non riconosciuto». Un formato più recente di quello che l'app legge si rifiuta con «aggiorna l'app»: il progetto corrente non viene toccato.
+- **Versione del formato.** Dalla 1.2 il file dichiara `versioneFormato` 4 (tipo di prova `DPEQ`, prova DP convertita da SoilSite, con la provenienza `soilsite` obbligatoria: E_R in (0; 100], origine «misurato» o «dichiarato», motivazione, convenzione C1) e chi scrive scrive sempre 4; nella 1.1 era 3 (tipo `CPTM`), nella 1.0.2 era 2. I file di formato 1, 2 e 3 si aprono come sono e al salvataggio successivo diventano formato 4. Motivo del passaggio a 4: la 1.1 che apre un file con una prova DPEQ risponde «aggiorna l'app» invece di «tipo non riconosciuto». Per le prove DPEQ la provenienza entra nella firma degli input, tranne nome del file e data dell'importazione; per gli altri tipi la firma non cambia. CSV della DPEQ: riga `# Prova DP convertita da SoilSite (bozza); colonna N = N60,E` (provenienza e dichiarazione) ultima dell'intestazione; schema 2 invariato.
+- **Moduli di SoilSite.** `vendor/soilsite-1.0.0` contiene cinque moduli ES di SoilSite 1.0.0 copiati senza modifiche (elenco e impronte in `vendor/soilsite-1.0.0/LEGGIMI.md`), caricati nel browser da `app/soilsite-ponte.js` (`<script type="module">`). Per aggiornarli si copiano i file di una nuova versione di SoilSite e si aggiornano le impronte in `verifiche/verifica_soilsite.mjs`; l'app va servita da un indirizzo web (come per lo sviluppo in locale), non aperta da file. Un formato più recente di quello che l'app legge si rifiuta con «aggiorna l'app»: il progetto corrente non viene toccato.
 - **Schema del CSV (`schema_version`).** La seconda riga del CSV è `# schema_version;2`; i CSV delle versioni 1.0.0–1.0.1 non hanno la riga e valgono «versione 1». Regola: si aggiungono righe e colonne solo in coda (le righe di intestazione in coda all'intestazione, subito prima della tabella, che resta l'ultimo blocco del file); ogni cambio di significato o di ordine incrementa la versione. Chi legge il CSV legge prima la versione, poi interpreta le righe. CPT a punta meccanica (1.1): riga `# CPT a punta meccanica` (correzione e dicitura della banda ±1σ) ultima dell'intestazione, dopo la riga dei punti con fs = 0; colonne «qc1Ncs misurato», «Ic corretto», «FS −1σ», «FS +1σ» in fondo alla tabella, prima di stato…assunzioni («oltre il campo» se qc1Ncs corretto + 10 supera 211). Aggiunte in coda: schema 2 invariato.
 - **Provenienza di a_max (`amaxMeta`).** Facoltativa nel file: si scrive solo se compilata. Ogni origine, tranne «altro», richiede stato limite, T_R, a_g/g su suolo A, S_S e S_T (per la risposta sismica locale, al loro posto, metodo e riferimento) e la nota; app e versione si richiedono insieme, se il valore viene da un'app GeoHub. Se manca un campo, in stampa e CSV l'origine vale «altro – provenienza non documentata»; i dati inseriti non vengono modificati e le uscite non si bloccano. Testi di al massimo 300 caratteri. Nel CSV la riga `# Provenienza di a_max` segue le righe di intestazione della 1.0.1; con le CPT è seguita dalla riga `# Punti con fs = 0 kPa non calcolati` (D6, sempre presente, anche con N = 0), ultima dell'intestazione. Entrambe fanno parte dello schema 2. Non entra nella firma degli input; entra nella firma del rapporto.
 - **Dati della prova.** Sono conservati come inseriti, nelle unità dichiarate; la conversione nelle unità del motore avviene solo al calcolo.
@@ -132,6 +137,11 @@ Limiti che ne derivano: senza `frame-ancestors` (non valido nel `<meta>`) e senz
 - **Progetti precedenti.** I file senza `FSrif` o senza `esclusione` si aprono con i valori predefiniti. I file senza coordinate o senza `magnitudo` (versioni fino alla 0.2.3) si aprono con coordinate vuote e M_w «inserimento manuale», con il valore salvato. Coordinate fuori intervallo restano come sono e sono segnalate dall'app. Un `FSrif` presente ma fuori dall'intervallo 1–3 resta com'è ed è segnalato come errore.
 - **Rendering.** Ogni valore inserito nell'HTML passa da `esc()`, compresi gli attributi e i valori calcolati. `verifiche/verifica_sicurezza.mjs` e `verifiche/browser/verifica_browser.mjs` lo controllano con progetti alterati.
 - **Firma degli input.** È un'impronta SHA-256 (64 cifre esadecimali, funzione sincrona in `app/progetto.js`, verificata contro i vettori NIST e contro Node) di prova, scenario e versione del motore. In stampa e nei margini compaiono le prime 16 cifre; il CSV riporta la firma intera. Non la modificano nome, note, FS di riferimento, dati della verifica preliminare, coordinate del sito e origine o motivazione della M_w, perché riguardano la lettura dei risultati e non il calcolo. La M_w invece vi entra.
+
+## Rinvii decisi (1.2.0)
+
+- **Avviso per tratto a cavallo di un confine di strato** (audit finale della 1.2.0, miglioria 8): rinviato da Fabio il 15/12/2026. Motivo: serve una soglia che non generi avvisi su ogni lettura vicina a un confine e che tenga conto della precisione delle quote degli strati. Criterio da decidere: avviso se un confine dello scenario cade dentro il tratto contato (z − Δ, z), con Δ = passo della DP (dalla provenienza) o 0,30 m per la SPT, ignorando i confini entro una tolleranza pari alla precisione delle quote del certificato (proposta di partenza 0,05 m).
+- **Avviso di plausibilità su E_R** (primo audit, voce 7) e **proposta degli strati da SoilSite** (primo audit, voce 13): rinviati da Fabio il 15/12/2026; il primo richiede una fonte per l'intervallo plausibile e va trattato anche in SoilSite, il secondo modificherebbe la scelta S7 della scheda.
 
 ## Regole per le modifiche
 

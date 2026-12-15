@@ -138,7 +138,7 @@ console.log('6. Salvataggio in formato 3 e riapertura');
   if (dl) {
     const buf = fs.readFileSync(await dl.path());
     const obj = JSON.parse(buf.toString('utf8'));
-    check('file: formato 3 con una prova CPTM', [obj.versioneFormato, obj.prove.some(p => p.tipo === 'CPTM')], [3, true]);
+    check('file: formato 4 (dalla v1.2) con una prova CPTM', [obj.versioneFormato, obj.prove.some(p => p.tipo === 'CPTM')], [4, true]);
     await page.click('#btnEsempio'); await page.waitForTimeout(300);
     await page.setInputFiles('#fileApri', { name: 'progetto.json', mimeType: 'application/json', buffer: buf });
     await page.waitForTimeout(500);

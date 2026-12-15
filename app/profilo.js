@@ -21,6 +21,15 @@
 
   /** Codice del motore per i punti oltre il campo della correlazione per addensamento (audit B1). */
   const ADDENSATO = 'OLTRE_CAMPO_ADDENSAMENTO';
+  /**
+   * DPEQ (v1.2, decisione di Fabio del 15/12/2026, audit voce 1): oltre (N1)60cs = 37 il punto della prova DP convertita
+   * non si dichiara «non liquefacibile» ma «non valutato». È una scelta di rappresentazione legata alla conversione DP,
+   * non una riclassificazione: in IL conta 0 nel minimo e come liquefacibile (F = 1) nel massimo (categoria «ignoto»).
+   */
+  const ADDENSATO_DPEQ = 'OLTRE_CAMPO_DP_CONVERTITA';
+  const MOTIVO_ADDENSATO_DPEQ = '(N1)60cs oltre 37, campo della correlazione di Boulanger & Idriss (2014): punto non valutato. ' +
+    'Con la prova DP convertita non si dichiara «non liquefacibile»: è una scelta di rappresentazione legata alla conversione, non un giudizio di sicurezza. ' +
+    'In IL conta 0 nel valore minimo e come liquefacibile (F = 1) nel valore massimo.';
 
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -117,16 +126,31 @@
   function campiRichiesti(tipo) {
     if (tipo === 'CPTE' || tipo === 'CPTM') return ['qc', 'fs'];
     if (tipo === 'CPTU') return ['qc', 'fs', 'u2'];
-    if (tipo === 'SPT') return ['N'];
+    if (tipo === 'SPT' || tipo === 'DPEQ') return ['N'];
     return ['Vs'];
   }
 
-  function stratoA(strati, z) {
+  /**
+   * Appartenenza di una profondità a uno strato.
+   * Prove a conteggio su un tratto (SPT e DPEQ, dalla 1.2): la z è il fondo del tratto contato [z − Δ, z], quindi lo
+   * strato è quello che contiene il tratto: intervallo (da, a]; il tetto del primo strato (z = da) resta del primo strato.
+   * Altre prove (CPT, Vs): intervallo [da, a), con il letto dell'ultimo strato assegnato all'ultimo strato.
+   */
+  const TIPI_A_TRATTO = Object.freeze(['SPT', 'DPEQ']);
+  const TESTO_LIMITE_STRATO = Object.freeze({
+    SPT: 'Prova SPT: la profondità z è la quota di fine prova, cioè il fondo dei 30 cm contati (esempio: certificato «SPT 6,00–6,45 m» → z = 6,45 m; non la quota di inizio 6,00 m). ' +
+      'La prova appartiene allo strato che contiene il tratto contato, intervallo (da, a], e rappresenta solo quello strato, senza estensione automatica ad altri strati (scelta di GeoHub); ' +
+      'le prove dello stesso strato si dividono lo strato a metà distanza. Se z è la quota di inizio prova, una prova vicina a un confine può essere attribuita allo strato sbagliato.',
+    DPEQ: 'Prova DP convertita: ogni lettura rappresenta il tratto fino a metà distanza dalle letture adiacenti, solo entro lo strato che la contiene (intervallo (da, a]: la z è il fondo del tratto contato), senza estensione automatica ad altri strati.'
+  });
+  const aTratto = (tipo) => TIPI_A_TRATTO.includes(tipo);
+  function contieneZ(s, z, tipo, primo, ultimo) {
+    if (aTratto(tipo)) return (z > s.da || (primo && z === s.da)) && z <= s.a;
+    return z >= s.da && (z < s.a || (ultimo && z === s.a));
+  }
+  function stratoA(strati, z, tipo) {
     const ord = strati.slice().sort((a, b) => a.da - b.da);
-    for (let i = 0; i < ord.length; i++) {
-      const s = ord[i];
-      if (z >= s.da && (z < s.a || (i === ord.length - 1 && z === s.a))) return s;
-    }
+    for (let i = 0; i < ord.length; i++) if (contieneZ(ord[i], z, tipo, i === 0, i === ord.length - 1)) return ord[i];
     return null;
   }
 
@@ -249,10 +273,28 @@
     const par = prova.parametri || {};
     const sisma = { amax: scenario.amax, Mw: scenario.Mw };
     const righe = dati.map((d) => calcolaRiga(d, prova, scenario, L, richiesti, par, sisma));
+    // DPEQ (S9, audit voce 4): l'avviso della conversione su ogni punto, anche sopra falda o non calcolato
+    if (prova.tipo === 'DPEQ') for (const r of righe) if (!r.avvisi.some(a => a.codice === 'N60_DA_DP_CONVERTITA')) r.avvisi.push({ codice: 'N60_DA_DP_CONVERTITA', tipo: 'assunzione', messaggio: L.AVVISO_N60_DP_CONVERTITA });
     // D3: strati esclusi motivatamente (convenzione applicativa di GeoHub): F = 0 dichiarato, εv = 0, spessore a parte
     const escl = EX ? EX.stratiEsclusi(L, scenario) : { esclusi: [], nonAttive: [] };
     const oplEsc = escl.esclusi.length ? { esclusi: escl.esclusi } : {};
-    const indiceIL = IND ? IND.indiceIL(puntiPerIL(righe, prova.tipo === 'SPT' ? scenario.strati : null), scenario.zFalda, oplEsc) : null;
+    const indiceIL = IND ? IND.indiceIL(puntiPerIL(righe, aTratto(prova.tipo) ? scenario.strati : null, prova.tipo), scenario.zFalda, oplEsc) : null;
+    // Testo proprio dell'assunzione sui limiti di strato per DPEQ e SPT (audit 1.2, voce 4; audit finale, voce 2); il modulo IL resta invariato
+    if (indiceIL && indiceIL.stato === 'calcolato' && aTratto(prova.tipo))
+      for (const a of indiceIL.assunzioni) if (a.codice === 'IL_LIMITE_STRATO') a.descrizione = TESTO_LIMITE_STRATO[prova.tipo];
+    // DPEQ, audit voce 1: nota di sensibilità sui punti oltre il campo, non valutati (contano solo in IL_max)
+    if (indiceIL && indiceIL.stato === 'calcolato' && prova.tipo === 'DPEQ') {
+      const nv = righe.filter(r => r.codice === ADDENSATO_DPEQ);
+      if (nv.length) {
+        const varianti = righe.map(r => r.codice === ADDENSATO_DPEQ ? { ...r, stato: 'calcolato', valori: { FS: 0 } } : r);
+        const alt = IND.indiceIL(puntiPerIL(varianti, scenario.strati, prova.tipo), scenario.zFalda, oplEsc);
+        if (alt.stato === 'calcolato') {
+          const s = { n: nv.length, spessore: alt.spessori.FS - indiceIL.spessori.FS, deltaIL: alt.ILmin - indiceIL.ILmin };
+          indiceIL.sensibilitaDpeq = s;
+          indiceIL.assunzioni.push({ codice: 'IL_DPEQ_NON_VALUTATI', descrizione: testoSensibilitaDpeq(s) });
+        }
+      }
+    }
     // cedimento post-sismico: metodo da CPT (Zhang et al. 2002), solo con il metodo CPT
     let cedimenti = null;
     if (CED && scenario.metodo === 'bi2014Cpt') {
@@ -266,7 +308,7 @@
     // avvisi non bloccanti: richiesta incompleta (strato incluso) e FS < 1 in strato escluso
     const avvEsc = escl.nonAttive.map(n => ({ codice: 'ESCLUSIONE_STRATO_NON_APPLICATA', messaggio: 'Strato ' + numeroIt(n.da) + '–' + numeroIt(n.a) + ' m: esclusione motivata non applicata (' + n.motivo + '); lo strato resta incluso nel calcolo.' }));
     for (const e of escl.esclusi) {
-      const n = righe.filter(r => r.stato === 'calcolato' && r.valori && isNum(r.valori.FS) && r.valori.FS < 1 && r.z >= e.da && r.z < e.a).length;
+      const n = righe.filter(r => r.stato === 'calcolato' && r.valori && isNum(r.valori.FS) && r.valori.FS < 1 && contieneZ(e, r.z, prova.tipo, false, false)).length;
       if (n) avvEsc.push({ codice: 'ESCLUSO_CON_FS_MINORE_DI_1', messaggio: 'Strato ' + numeroIt(e.da) + '–' + numeroIt(e.a) + ' m escluso motivatamente, ma ' + n + ' punti hanno FS < 1: i metodi sono tarati su terreni granulari; il FS è mostrato come «non considerato» e non entra in IL né nel cedimento.' });
     }
     return { ...base, stato: 'calcolato', righe, riepilogo: riepiloga(righe, prova, scenario), indiceIL, cedimenti,
@@ -282,9 +324,17 @@
    * strati (solo prove SPT): ogni punto porta i limiti dello strato che lo contiene e non ne esce
    * (decisione del 21/11/2026: rappresentatività limitata allo strato, nessuna estensione automatica).
    */
-  function puntiPerIL(righe, strati) {
+  /** Testo della nota di sensibilità (DPEQ, audit voce 1). */
+  function testoSensibilitaDpeq(s) {
+    const n = (v, c) => v.toFixed(c).replace('.', ',');
+    return 'Prova DP convertita: ' + s.n + ' punti oltre il campo della correlazione ((N1)60cs > 37), ' + n(s.spessore, 2) + ' m, non valutati: ' +
+      'contano 0 in IL minimo e come liquefacibili (F = 1) in IL massimo. Non è una riclassificazione a «non liquefacibili» ma una scelta di rappresentazione ' +
+      'legata alla conversione DP. Sensibilità: se trattati come liquefacibili (F = 1), IL cambierebbe di +' + n(s.deltaIL, 1) + ' rispetto al valore minimo.';
+  }
+
+  function puntiPerIL(righe, strati, tipo) {
     const conLimiti = (p) => {
-      const s = Array.isArray(strati) ? stratoA(strati, p.z) : null;
+      const s = Array.isArray(strati) ? stratoA(strati, p.z, tipo) : null;
       if (s && isNum(s.da) && isNum(s.a) && s.da < s.a) p.limiti = { da: s.da, a: s.a };
       return p;
     };
@@ -334,11 +384,12 @@
     }
 
     // Contenuto di fini: dato della prova, altrimenti stratigrafia, altrimenti regola del metodo
-    const strato = stratoA(scenario.strati, d.z);
+    const strato = stratoA(scenario.strati, d.z, prova.tipo);
     if (isNum(d.FC)) { riga.FC = d.FC; riga.origineFC = 'misurato (dato della prova)'; }
     else if (strato && isNum(strato.FC)) {
       riga.FC = strato.FC; riga.origineFC = 'assegnato dalla stratigrafia';
-      riga.assunzioni.push({ codice: 'FC_DA_STRATIGRAFIA', descrizione: 'FC = ' + strato.FC + ' % assegnato dallo strato ' + strato.da + '–' + strato.a + ' m.' });
+      const v = (x) => String(x).replace('.', ',');
+      riga.assunzioni.push({ codice: 'FC_DA_STRATIGRAFIA', descrizione: 'FC = ' + v(strato.FC) + ' % assegnato dallo strato ' + v(strato.da) + '–' + v(strato.a) + ' m.' });
     }
 
     const punto = { z: d.z, sv: t.sv, sve: t.sve };
@@ -357,6 +408,11 @@
     } else if (m === 'bi2014Spt' || m === 'cetin2018Spt') {
       if (riga.FC === null) return { ...riga, stato: 'dati_insufficienti', codice: 'FC_MANCANTE', motivo: 'FC mancante: indicarlo nella prova o nella stratigrafia (richiesto dal metodo)' };
       Object.assign(punto, { N: d.N, FC: riga.FC });
+      if (prova.tipo === 'DPEQ') {
+        // v1.2, scheda S6: N = N60,E da SoilSite; solo B&I 2014 (METODI_PER_TIPO), nessuna correzione dell'attrezzatura
+        if (m !== 'bi2014Spt') return { ...riga, stato: 'input_non_valido', codice: 'METODO_NON_AMMESSO', motivo: 'per la prova DP convertita è ammesso solo Boulanger & Idriss (2014)' };
+        esito = L.bi2014Spt(punto, sisma, { ingressoN60: true });
+      } else {
       const vert = { CE: par.CE, sporgenza: par.sporgenza };
       if (par.CB !== undefined && par.CB !== null) vert.CB = par.CB;
       if (m === 'bi2014Spt') {
@@ -366,6 +422,7 @@
         if (par.senzaRivestimento === true) vert.senzaRivestimento = true;
         else if (par.CS !== undefined && par.CS !== null) vert.CS = par.CS;
         esito = L.cetin2018Spt(punto, sisma, vert, { Vs12: scenario.opzioni.Vs12 });
+      }
       }
     } else if (m === 'kayen2013Vs') {
       punto.Vs = d.Vs;
@@ -402,6 +459,7 @@
         if (m === 'bi2014Cpt') valori.FCusato = esito.FC;
         riga.valori = valori;
       }
+      if (prova.tipo === 'DPEQ' && riga.codice === ADDENSATO) { riga.codice = ADDENSATO_DPEQ; riga.motivo = MOTIVO_ADDENSATO_DPEQ; }
       // Sopra falda con Ic oltre soglia: il motore controlla Ic prima della saturazione; qui il
       // punto si etichetta «sopra falda», come l'indice IL che lo classifica per profondità.
       // Motore invariato; Ic resta nella carta di comportamento (riga.sbt) e nel motivo.
@@ -422,6 +480,7 @@
   const MOTIVI_BREVI = {
     NON_SATURO: 'sopra falda (u = 0)', IC_OLTRE_SOGLIA: 'Ic oltre soglia: metodo non applicabile (comportamento argilloso), FS N.A.',
     OLTRE_CAMPO_ADDENSAMENTO: 'oltre il campo della correlazione (molto addensato): non liquefacibile, FS non calcolato',
+    OLTRE_CAMPO_DP_CONVERTITA: 'oltre il campo della correlazione (DP convertita): non valutato, non è un giudizio di non liquefacibilità; in IL solo nel massimo',
     CR_NON_DEFINITO: 'aste troppo corte: C_R di Cetin ≤ 0, punto non calcolato',
     DATO_MANCANTE: 'dato mancante', FC_MANCANTE: 'FC mancante', FUORI_STRATIGRAFIA: 'fuori dalla stratigrafia',
     OLTRE_LIMITE_APP: 'oltre 20 m (limite di LiquiSite)', AMAX_NULLA: 'amax = 0', U2_MANCANTE: 'u2 mancante (CPTU)',
@@ -490,13 +549,17 @@
         if (!avvisi[a.codice]) avvisi[a.codice] = { codice: a.codice, tipo: a.tipo, messaggio: a.messaggio, n: 0, zDa: r.z, zA: r.z };
         const x = avvisi[a.codice]; x.n++; x.zA = r.z;
       }
+      // raggruppate per codice e descrizione (audit 1.2, voce 6): FC diversi per strato restano voci distinte
       for (const a of r.assunzioni) {
-        if (!assunzioni[a.codice]) assunzioni[a.codice] = { codice: a.codice, descrizione: a.descrizione, n: 0 };
-        assunzioni[a.codice].n++;
+        const k = a.codice + '\u0000' + a.descrizione;
+        if (!assunzioni[k]) assunzioni[k] = { codice: a.codice, descrizione: a.descrizione, n: 0 };
+        assunzioni[k].n++;
       }
     }
     const assunzioniProfilo = [];
-    if (!METODI[scenario.metodo].continuo) assunzioniProfilo.push({ codice: 'SPT_PUNTI_DISCRETI', descrizione: 'Prova SPT: i risultati valgono alle profondità delle prove e non sono uniti in un profilo continuo.' });
+    if (!METODI[scenario.metodo].continuo) assunzioniProfilo.push(prova && prova.tipo === 'DPEQ'
+      ? { codice: 'SPT_PUNTI_DISCRETI', descrizione: 'Prova DP convertita: i risultati valgono alle profondità delle letture; per IL ogni lettura rappresenta il tratto fino a metà distanza dalle adiacenti, entro lo strato che la contiene.' }
+      : { codice: 'SPT_PUNTI_DISCRETI', descrizione: 'Prova SPT: i risultati valgono alle profondità delle prove e non sono uniti in un profilo continuo.' });
 
     return {
       punti: righe.length,
@@ -547,7 +610,7 @@
     let seg = [], zPrec = null;
     for (const r of righe) {
       const v = valoreDi(r, chiave, sorgente);
-      const valido = isNum(r.z) && isNum(v) && (sorgente !== 'valori' || r.stato === 'calcolato' || r.codice === ADDENSATO || (chiave === 'Ic' && r.codice === 'IC_OLTRE_SOGLIA'));
+      const valido = isNum(r.z) && isNum(v) && (sorgente !== 'valori' || r.stato === 'calcolato' || r.codice === ADDENSATO || r.codice === ADDENSATO_DPEQ || (chiave === 'Ic' && r.codice === 'IC_OLTRE_SOGLIA'));
       if (!valido) { if (seg.length) segmenti.push(seg); seg = []; zPrec = null; continue; }
       const p = { x: v, y: r.z, indice: r.indice };
       punti.push(p);
@@ -582,7 +645,7 @@
    * del metodo di innesco (coerenza con il grafico Ic); i FS non applicabili non vengono esposti.
    */
   function valoreRisultato(r, chiave) {
-    const ammesso = r.stato === 'calcolato' || r.codice === ADDENSATO || (chiave === 'Ic' && r.codice === 'IC_OLTRE_SOGLIA');
+    const ammesso = r.stato === 'calcolato' || r.codice === ADDENSATO || r.codice === ADDENSATO_DPEQ || (chiave === 'Ic' && r.codice === 'IC_OLTRE_SOGLIA');
     const v = ammesso && r.valori ? r.valori[chiave] : null;
     return isNum(v) ? v : null;
   }
@@ -608,5 +671,5 @@
     return METODI[metodo].intermedie.concat(tipoProva === 'CPTM' ? (METODI[metodo].extraCptm || []) : []);
   }
 
-  return { G, METODI, NOTA_PL_CPTM, DICITURA_BANDA_CPTM, testoBandaFsMin, intermedieDi, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, testoFs0, confrontaDominio, serie, stratoA, valoreRisultato, puntiPerIL };
+  return { G, METODI, NOTA_PL_CPTM, DICITURA_BANDA_CPTM, testoBandaFsMin, intermedieDi, ETICHETTE_STATI, MOTIVI_BREVI, ZONE_SBT, zonaSBT, statoFsRiferimento, fsRiferimento, criterioFS, campiRichiesti, controllaScenario, PLAUSIBILITA_SCENARIO, avvisiScenario, calcolaScenario, riepiloga, testoFs0, confrontaDominio, serie, stratoA, contieneZ, testoSensibilitaDpeq, ADDENSATO_DPEQ, TIPI_A_TRATTO, valoreRisultato, puntiPerIL };
 });

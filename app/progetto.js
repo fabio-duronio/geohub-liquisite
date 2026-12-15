@@ -7,14 +7,16 @@
  *
  * Progetto (serializzabile):
  * {
- *   formato: 'geohub-liquisite-progetto', versioneFormato: 3,
+ *   formato: 'geohub-liquisite-progetto', versioneFormato: 4,
  *   progetto: { titolo, sito, lat, lon, noteZS9, autore, note },   // lat, lon: gradi decimali WGS84 o null
  *   prove: [Prova], scenari: [Scenario], provaAttiva, scenarioAttivo,
  *   risultati: { [scenarioId]: Risultato }        // solo in memoria: non salvato né ricaricato
  * }
- * Prova: { id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS', provenienza, esempio (bool),
+ * Prova: { id, nome, tipo: 'CPTE'|'CPTU'|'CPTM'|'SPT'|'VS'|'DPEQ', provenienza, esempio (bool),
  *          unita: { z, qc?, fs?, u2? }, colonne: [...], dati: [[numero|null, …]],
- *          parametri: { CE, CB, CS, sporgenza, senzaRivestimento, ar } (secondo il tipo) }
+ *          parametri: { CE, CB, CS, sporgenza, senzaRivestimento, ar } (secondo il tipo),
+ *          soilsite?: provenienza della prova DPEQ (solo DPEQ, v1.2; vedi PROVENIENZA_SOILSITE) }
+ *   DPEQ (v1.2): prova DP convertita da SoilSite; la colonna N contiene N60,E (riferito a E_R = 60 %), non N grezzo.
  * Scenario: { id, nome, colore, provaId, metodo, Mw, amax, zFalda,
  *             strati: [{ id, da, a, gamma, gammaSat, FC|null, descrizione }],   // id stabile, non entra nel calcolo
  *             opzioni: { Vs12, IcSoglia, CFC, FSrif }, note,
@@ -31,22 +33,27 @@
   // Formato 2 (v1.0.2): il writer scriveva 2. I file di formato 1 (1.0.0–1.0.1) si leggono come sono, senza campi nuovi.
   // Formato 3 (v1.1, specifica P5): tipo di prova CPTM; il writer scrive sempre 3, così una versione
   // precedente che apre un file nuovo risponde «aggiorna l'app» invece di «tipo non riconosciuto».
-  const VERSIONE_FORMATO = 3;
-  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2, 3]);
+  // Formato 4 (v1.2, scheda S5): tipo di prova DPEQ con la provenienza «soilsite».
+  const VERSIONE_FORMATO = 4;
+  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2, 3, 4]);
 
   const TIPI_PROVA = Object.freeze({
     CPTE: { etichetta: 'CPT a punta elettrica (senza u)', colonne: ['z', 'qc', 'fs'], facoltative: ['FC'] },
     CPTU: { etichetta: 'CPTU (piezocono)', colonne: ['z', 'qc', 'fs', 'u2'], facoltative: ['FC'] },
     CPTM: { etichetta: 'CPT a punta meccanica (con correzione)', colonne: ['z', 'qc', 'fs'], facoltative: ['FC'] },
     SPT: { etichetta: 'SPT', colonne: ['z', 'N'], facoltative: ['FC'] },
-    VS: { etichetta: 'Vs (onde di taglio)', colonne: ['z', 'Vs'], facoltative: ['FC'] }
+    VS: { etichetta: 'Vs (onde di taglio)', colonne: ['z', 'Vs'], facoltative: ['FC'] },
+    // v1.2: solo da «Importa da SoilSite (DP)», non dall'importazione CSV; N = N60,E
+    // FC solo dallo strato dello scenario (audit 1.2, voce 10): la prova DP non porta il contenuto di fini
+    DPEQ: { etichetta: 'DP convertita da SoilSite (N60,E, bozza)', colonne: ['z', 'N'], facoltative: [], soloDaSoilSite: true }
   });
 
   /** Metodi compatibili con ciascun tipo di prova. */
   const METODI_PER_TIPO = Object.freeze({
     CPTE: ['bi2014Cpt'], CPTU: ['bi2014Cpt'], CPTM: ['bi2014Cpt'],
     SPT: ['bi2014Spt', 'cetin2018Spt'],
-    VS: ['kayen2013Vs']
+    VS: ['kayen2013Vs'],
+    DPEQ: ['bi2014Spt']
   });
 
   const NOMI_METODI = Object.freeze({
@@ -73,11 +80,14 @@
 
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
+  /** Etichetta della colonna secondo il tipo di prova: nella DPEQ la colonna N contiene N60,E (v1.2). */
+  function etichettaColonna(tipo, c) { return tipo === 'DPEQ' && c === 'N' ? 'N60,E (da SoilSite, bozza)' : ETICHETTE_COLONNE[c]; }
+
   /** FS di riferimento predefinito: valore raccomandato da EN 1998-5, § 4.1.4 (modificabile dal progettista). */
   const FS_RIFERIMENTO = 1.25;
 
   /** Versione dell'applicazione (distinta da quella del motore di calcolo). */
-  const VERSIONE_APP = '1.1.1';
+  const VERSIONE_APP = '1.2.0';
 
   let contatore = 0;
   function nuovoId(prefisso) {
@@ -316,7 +326,11 @@
 
   /** Firma degli input da cui dipende un risultato: cambia se cambia qualunque input del calcolo. */
   function firmaInput(prova, scenario, versioneMotore) {
-    const s = JSON.stringify({ v: versioneMotore, p: { tipo: prova.tipo, unita: prova.unita, colonne: prova.colonne, dati: prova.dati, parametri: prova.parametri },
+    // DPEQ (v1.2): la provenienza entra nella firma; per gli altri tipi la firma resta quella della 1.1
+    const pf = { tipo: prova.tipo, unita: prova.unita, colonne: prova.colonne, dati: prova.dati, parametri: prova.parametri };
+    // nome del file e data dell'importazione non entrano: reimportare lo stesso file non rende «non aggiornati» i risultati (audit voce 11)
+    if (prova.tipo === 'DPEQ') { const { file, importatoIl, ...resto } = prova.soilsite || {}; pf.soilsite = prova.soilsite ? resto : null; }
+    const s = JSON.stringify({ v: versioneMotore, p: pf,
       s: { metodo: scenario.metodo, Mw: scenario.Mw, amax: scenario.amax, zFalda: scenario.zFalda, strati: stratiCalcolo(scenario.strati), opzioni: opzioniCalcolo(scenario.opzioni), provaId: scenario.provaId } });
     return sha256(s);
   }
@@ -392,8 +406,11 @@
   /** Parametri della prova ammessi per tipo: n = numero o null, b = booleano. */
   const PARAMETRI_TIPO = Object.freeze({
     SPT: { CE: 'n', CB: 'n', CS: 'n', sporgenza: 'n', senzaRivestimento: 'b' },
-    CPTU: { ar: 'n' }, CPTE: {}, CPTM: {}, VS: {}
+    CPTU: { ar: 'n' }, CPTE: {}, CPTM: {}, VS: {}, DPEQ: {}
   });
+  /** Provenienza della prova DPEQ (v1.2, scheda S5): campi e tipi (t = testo, n = numero, b = booleano). */
+  const PROVENIENZA_SOILSITE = Object.freeze({ file: 't', idProva: 't', cantiere: 't', dataProva: 't', moduli: 't', convenzione: 't',
+    ER: 'n', ERorigine: 't', ERmotivazione: 't', sha256: 't', importatoIl: 't', versioneSchema: 'n', letture: 'n' });
   const OPZIONI_SCENARIO = ['Vs12', 'IcSoglia', 'CFC', 'FSrif'];
 
   /**
@@ -513,8 +530,21 @@
         if (!p.parametri || !proprio(p.parametri, k)) continue;
         parametri[k] = t === 'b' ? (boolONull(p.parametri[k], c + '.parametri.' + k) ?? false) : numONull(p.parametri[k], c + '.parametri.' + k);
       }
-      out.prove.push({ id: pid, nome, tipo, provenienza: testo(p.provenienza, c + '.provenienza', false),
-        esempio: boolONull(p.esempio, c + '.esempio') === true, unita, colonne, dati, parametri });
+      const nuova = { id: pid, nome, tipo, provenienza: testo(p.provenienza, c + '.provenienza', false),
+        esempio: boolONull(p.esempio, c + '.esempio') === true, unita, colonne, dati, parametri };
+      if (tipo === 'DPEQ') {
+        nuova.soilsite = validaSoilsite(p.soilsite, c + '.soilsite', err);
+        const ss = nuova.soilsite;
+        if (ss && ss.nGrezzo.length !== dati.length) err(c + '.soilsite.nGrezzo', 'numero di valori diverso dalle letture (' + ss.nGrezzo.length + ' contro ' + dati.length + ')');
+        // coerenza dei valori salvati (audit finale, voce 6): N60,E = β · N · E_R / 60 (Skempton 1986, eq. 8), come nell'importazione
+        else if (ss && isNum(ss.beta) && isNum(ss.ER) && colonne.indexOf('N') >= 0) {
+          const iN = colonne.indexOf('N');
+          const k = dati.findIndex((r, i) => !isNum(r[iN]) || !isNum(ss.nGrezzo[i]) || Math.abs(r[iN] - ss.beta * ss.nGrezzo[i] * ss.ER / 60) > 1e-9 * Math.max(1, Math.abs(r[iN])));
+          if (k >= 0) err(c + '.dati[' + k + ']', 'N60,E non coerente con β, N grezzo ed E_R della provenienza (N60,E = β · N · E_R/60): il file è stato modificato a mano; reimportare la prova dal file .soilsite.json');
+        }
+      }
+      else if (p.soilsite !== undefined) err(c + '.soilsite', 'ammessa solo per le prove DPEQ');
+      out.prove.push(nuova);
     });
 
     const idScenari = new Set();
@@ -624,6 +654,45 @@
   }
 
   /** Descrizione breve e sicura di un valore per i messaggi di errore. */
+  /** Provenienza obbligatoria della prova DPEQ: E_R in (0; 100], origine ammessa, motivazione non vuota, convenzione C1. */
+  function validaSoilsite(v, c, err) {
+    if (!isOggetto(v)) { err(c, 'provenienza da SoilSite mancante: la prova DP convertita va reimportata dal file .soilsite.json'); return null; }
+    const out = {};
+    for (const [k, t] of Object.entries(PROVENIENZA_SOILSITE)) {
+      const x = v[k];
+      if (t === 'n') { if (!isNum(x)) err(c + '.' + k, 'deve essere un numero'); out[k] = isNum(x) ? x : null; }
+      else { if (typeof x !== 'string') err(c + '.' + k, 'deve essere testo'); out[k] = typeof x === 'string' ? x.slice(0, 300) : ''; }
+    }
+    if (isNum(out.ER) && !(out.ER > 0 && out.ER <= 100)) err(c + '.ER', 'E_R non valido (0 < E_R ≤ 100 %)');
+    if (!['misurato', 'dichiarato'].includes(out.ERorigine)) err(c + '.ERorigine', 'ammessi solo «misurato» o «dichiarato»');
+    if (!out.ERmotivazione.trim()) err(c + '.ERmotivazione', 'motivazione di E_R mancante');
+    if (out.convenzione !== 'C1') err(c + '.convenzione', 'convenzione attesa C1');
+    const fp = isOggetto(v.faldaProva) ? v.faldaProva : {};
+    out.faldaProva = { quota: isNum(fp.quota) ? fp.quota : null, nonRilevata: fp.nonRilevata === true };
+    out.escluse = [];
+    if (v.escluse !== undefined && !Array.isArray(v.escluse)) err(c + '.escluse', 'deve essere un elenco');
+    else for (const [i, e] of (v.escluse || []).entries()) {
+      if (!isOggetto(e) || !isNum(e.z) || typeof e.motivo !== 'string') { err(c + '.escluse[' + i + ']', 'atteso { z, motivo }'); continue; }
+      out.escluse.push({ z: e.z, motivo: e.motivo.slice(0, 200) });
+    }
+    // dati dello strumento, β e N grezzo (audit voce 5): ricostruzione di N60,E dalla relazione
+    const sv = isOggetto(v.strumento) ? v.strumento : null;
+    if (!sv) err(c + '.strumento', 'dati dello strumento DP mancanti: reimportare il file .soilsite.json');
+    out.strumento = {};
+    for (const k of ['classe', 'm', 'h', 'A', 'passo', 'angolo', 'rivestimento']) {
+      const x = sv ? sv[k] : undefined;
+      if (k === 'classe') out.strumento[k] = typeof x === 'string' ? x.slice(0, 40) : '';
+      else if (k === 'rivestimento') out.strumento[k] = x === true;
+      else { if (x !== null && x !== undefined && !isNum(x)) err(c + '.strumento.' + k, 'deve essere un numero o vuoto'); out.strumento[k] = isNum(x) ? x : null; }
+    }
+    if (!isNum(v.beta) || !(v.beta > 0)) err(c + '.beta', 'β mancante o non valido');
+    out.beta = isNum(v.beta) ? v.beta : null;
+    out.nGrezzo = [];
+    if (!Array.isArray(v.nGrezzo)) err(c + '.nGrezzo', 'elenco di N grezzo mancante');
+    else v.nGrezzo.forEach((x, i) => { if (!isNum(x) || x < 0) err(c + '.nGrezzo[' + i + ']', 'deve essere un numero ≥ 0'); out.nGrezzo.push(isNum(x) ? x : null); });
+    return out;
+  }
+
   function descrivi(v) {
     if (v === undefined) return 'nessun valore';
     if (v === null) return 'null';
@@ -647,7 +716,7 @@
   }
 
   return {
-    VERSIONE_APP, FORMATO, VERSIONE_FORMATO, FS_RIFERIMENTO, TIPI_PROVA, METODI_PER_TIPO, NOMI_METODI, UNITA, ETICHETTE_COLONNE, COLORI_SCENARI,
+    VERSIONE_APP, FORMATO, VERSIONE_FORMATO, VERSIONI_FORMATO_LETTE, PROVENIENZA_SOILSITE, FS_RIFERIMENTO, TIPI_PROVA, METODI_PER_TIPO, NOMI_METODI, UNITA, ETICHETTE_COLONNE, etichettaColonna, COLORI_SCENARI,
     nuovoId, nuovaProva, nuovoScenario, allineaStrati, esclusioneVuota, magnitudoVuota, ORIGINI_MW, nuovoProgetto, duplicaScenario, copiaDatiSito, copia,
     ORIGINI_AMAX, STATI_LIMITE_AMAX, MAX_TESTO_AMAX, NOMI_ORIGINI_AMAX, NOMI_CAMPI_AMAX, amaxMetaVuoti, provenienzaAmax,
     datiInterni, firmaInput, firmaRapporto, firmaBreve, sha256, validaProgetto, apriProgetto, salvaProgetto, parametriPredefiniti, unitaPredefinite

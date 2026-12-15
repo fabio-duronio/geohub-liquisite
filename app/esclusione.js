@@ -90,12 +90,20 @@
   function criterio3Strato(L, prova, scenario, risultato, s, ds) {
     const chiave = GRANDEZZA_C3[scenario.metodo];
     if (prova.tipo === 'CPTM') return { stato: 'non_applicabile', soddisfatto: null, motivo: 'criterio 3 non valutato per la CPT a punta meccanica: la correzione di Facciorusso et al. (2017) riguarda qc1Ncs, non qc1N' };
+    // v1.2, scheda S8: la soglia (N1)60 > 30 riguarda la SPT misurata
+    if (prova.tipo === 'DPEQ') return { stato: 'non_applicabile', soddisfatto: null, motivo: 'criterio 3 non applicabile alla prova DP convertita: la soglia (N1)60 > 30 riguarda la SPT misurata; un valore da DP convertita in bozza non basta per escludere' };
     if (!chiave) return { stato: 'non_applicabile', soddisfatto: null, motivo: 'criterio definito per SPT e CPT: non si applica a questa prova' };
     if (!risultato || risultato.stato !== 'calcolato') return { stato: 'dati_insufficienti', soddisfatto: null, motivo: 'calcolo non eseguito' };
     const zDa = Math.max(s.da, scenario.zFalda), zA = Math.min(s.a, Z_LIMITE);
-    // come stratoA (profilo.js): il letto dell'ultimo strato appartiene all'ultimo strato; per gli altri strati z = a è dello strato sotto (audit §4 punto 3)
+    // come stratoA (profilo.js). CPT e Vs: il letto dell'ultimo strato appartiene all'ultimo strato; per gli altri strati z = a è dello
+    // strato sotto (audit §4 punto 3). SPT (dalla 1.2): la z è il fondo del tratto contato, quindi z = a è dello strato sopra e z = da di quello sotto,
+    // salvo il tetto del primo strato.
     const ultimo = !(scenario.strati || []).some(x => x !== s && isNum(x.da) && x.da >= s.a - EPS);
-    const righe = risultato.righe.filter(r => isNum(r.z) && r.z >= s.da - EPS && (ultimo ? r.z <= s.a + EPS : r.z < s.a - EPS) && r.z > scenario.zFalda + EPS && r.z <= Z_LIMITE + EPS);
+    const primo = !(scenario.strati || []).some(x => x !== s && isNum(x.a) && x.a <= s.da + EPS);
+    const dentro = prova.tipo === 'SPT'
+      ? (z) => (z > s.da + EPS || (primo && z >= s.da - EPS)) && z <= s.a + EPS
+      : (z) => z >= s.da - EPS && (ultimo ? z <= s.a + EPS : z < s.a - EPS);
+    const righe = risultato.righe.filter(r => isNum(r.z) && dentro(r.z) && r.z > scenario.zFalda + EPS && r.z <= Z_LIMITE + EPS);
     if (zA <= zDa) return { stato: 'non_pertinente', soddisfatto: null, motivo: 'strato sopra la falda di verifica o oltre 20 m' };
     if (!righe.length) return { stato: 'dati_insufficienti', soddisfatto: null, motivo: 'nessun punto della prova nello strato saturo' };
     // copertura (D5): tolleranza fissa per tipo di prova; basta un intervallo oltre tolleranza

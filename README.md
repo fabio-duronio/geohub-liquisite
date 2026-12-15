@@ -21,6 +21,7 @@ Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle 
   | CPT a punta meccanica | Boulanger & Idriss (2014) con la correzione di Facciorusso et al. (2017) | principale, con banda ±1σ sul FS |
   | SPT | Boulanger & Idriss (2014) | principale o controllo |
   | SPT | Cetin et al. (2018) | principale o controllo |
+  | DP da SoilSite (N60,E) | Boulanger & Idriss (2014) con N60 = N60,E | solo stima di confronto, in bozza |
   | V_s | Kayen et al. (2013) | solo confronto |
 
   Sono riportate anche le grandezze intermedie (CSR, CRR, r_d, K_σ, MSF, resistenze normalizzate) e, dove il metodo la prevede, la probabilità di liquefazione P_L (non calcolata per la CPT a punta meccanica).
@@ -29,8 +30,9 @@ Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle 
 - **Cedimento post-sismico** da CPT, con le equazioni originali di Zhang et al. (2002). Anche qui i tratti non indagati sono dati come intervalli, cioè limiti convenzionali del modello e non massimi fisici garantiti.
 - **Carta di comportamento del terreno** (Robertson & Wride 1998) con i punti della CPT.
 - **Magnitudo M_w proposta dalle zone sismogenetiche ZS9** a partire dalle coordinate del sito (Linee guida LQ, Tab. A1.1 e procedura di pag. 30). Per i siti esterni alle zone c'è la tabella completa delle 36 zone. Il geologo può adottare un altro valore; la motivazione è sempre obbligatoria.
-- **Confronto tra scenari**: fino a 3, con falda, metodo, magnitudo o accelerazione diversi.
+- **Confronto tra scenari**: fino a 6, con falda, metodo, magnitudo o accelerazione diversi.
 - **Importazione** da foglio elettronico o CSV, con scelta esplicita di separatori, colonne e unità. Gli errori sono segnalati con riga e colonna.
+- **Prova DP da SoilSite** (dalla 1.2): si apre il file `.soilsite.json` di una prova DP; N60,E (riferito a E_R = 60 %, con l'E_R dichiarato in SoilSite) entra nel solo metodo di Boulanger & Idriss (2014). FS e IL sono in bozza, con dichiarazione e provenienza in stampa; PL non calcolata; criterio 3 non applicabile.
 - **Stampa A4 verticale come allegato alla relazione**:
   - dati;
   - verifica preliminare;
@@ -60,7 +62,7 @@ I tratti non indagati o non calcolati non sono mai considerati sicuri.
 - non impone un fattore di sicurezza minimo;
 - non usa classi o zone della microzonazione sismica;
 - non calcola gli spostamenti laterali né l'indice LSN;
-- non converte le prove DPSH in dati equivalenti; le CPT a punta meccanica si usano solo con la correzione empirica di Facciorusso et al. (2017), con i limiti descritti nella documentazione.
+- non converte da sé le prove DP: accetta solo N60,E calcolato da SoilSite con l'E_R dichiarato, come stima di confronto in bozza; le CPT a punta meccanica si usano solo con la correzione empirica di Facciorusso et al. (2017), con i limiti descritti nella documentazione.
 
 Le scelte di progetto e l'impiego dei risultati restano a carico del professionista. Dettagli in [Uso e limiti](docs/app.md#limiti).
 

@@ -1,0 +1,306 @@
+{
+  "versione_schema": 1,
+  "id": "DP1",
+  "cantiere": "Esempio dimostrativo (dati inventati)",
+  "data_prova": "2026-12-15",
+  "note": "",
+  "strumento": {
+    "classe": "DPSH-B",
+    "preset": null,
+    "m_maglio_kg": 63.5,
+    "h_caduta_m": 0.75,
+    "A_punta_m2": 0.002,
+    "angolo_punta_deg": 90,
+    "passo_m": 0.2,
+    "m_aste_per_m_kg_m": 6,
+    "lunghezza_aste_m": 1,
+    "m_incudine_guida_kg": 18,
+    "E_R_percento": 75,
+    "E_R_origine": "dichiarato",
+    "E_R_motivazione": "valore dichiarato dal costruttore (esempio dimostrativo)",
+    "rivestimento_usato": false,
+    "H_rivestimento_m": null,
+    "note": ""
+  },
+  "letture": [
+    {
+      "z_m": 0.2,
+      "N": null,
+      "Nr": null,
+      "stato": "preforo"
+    },
+    {
+      "z_m": 0.4,
+      "N": null,
+      "Nr": null,
+      "stato": "preforo"
+    },
+    {
+      "z_m": 0.6,
+      "N": null,
+      "Nr": null,
+      "stato": "preforo"
+    },
+    {
+      "z_m": 0.8,
+      "N": 2,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 1,
+      "N": 3,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 1.2,
+      "N": 3,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 1.4,
+      "N": 4,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 1.6,
+      "N": 5,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 1.8,
+      "N": 4,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 2,
+      "N": 6,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 2.2,
+      "N": 5,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 2.4,
+      "N": 6,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 2.6,
+      "N": 7,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 2.8,
+      "N": 6,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 3,
+      "N": 7,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 3.2,
+      "N": 8,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 3.4,
+      "N": null,
+      "Nr": null,
+      "stato": "mancante"
+    },
+    {
+      "z_m": 3.6,
+      "N": 8,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 3.8,
+      "N": 9,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 4,
+      "N": 7,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 4.2,
+      "N": 8,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 4.4,
+      "N": 10,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 4.6,
+      "N": 9,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 4.8,
+      "N": 11,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 5,
+      "N": 10,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 5.2,
+      "N": 12,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 5.4,
+      "N": 13,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 5.6,
+      "N": 12,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 5.8,
+      "N": 14,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 6,
+      "N": 15,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 6.2,
+      "N": 14,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 6.4,
+      "N": 16,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 6.6,
+      "N": 18,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 6.8,
+      "N": 17,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 7,
+      "N": 19,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 7.2,
+      "N": 20,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 7.4,
+      "N": 22,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 7.6,
+      "N": 21,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 7.8,
+      "N": 24,
+      "Nr": 0,
+      "stato": "valida"
+    },
+    {
+      "z_m": 8,
+      "N": 26,
+      "Nr": 0,
+      "stato": "valida"
+    }
+  ],
+  "strati": [
+    {
+      "id": "1",
+      "z_da_m": 0,
+      "z_a_m": 1.2,
+      "natura": "riporto",
+      "gamma_kN_m3": 18,
+      "gamma_sat_kN_m3": 19,
+      "note": ""
+    },
+    {
+      "id": "2",
+      "z_da_m": 1.2,
+      "z_a_m": 6,
+      "natura": "sabbia limosa",
+      "gamma_kN_m3": 18.5,
+      "gamma_sat_kN_m3": 19.5,
+      "note": ""
+    },
+    {
+      "id": "3",
+      "z_da_m": 6,
+      "z_a_m": 8,
+      "natura": "sabbia",
+      "gamma_kN_m3": 19,
+      "gamma_sat_kN_m3": 20,
+      "note": ""
+    }
+  ],
+  "falda": {
+    "quota_m": 2,
+    "non_rilevata": false,
+    "note": ""
+  },
+  "parametri_scelti": {},
+  "impostazioni_statistiche": {
+    "soglia_poco_rappresentative": 5,
+    "soglia_limitato": 10
+  }
+}

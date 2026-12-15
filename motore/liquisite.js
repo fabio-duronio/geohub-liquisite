@@ -50,7 +50,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSIONE_MOTORE = '0.5.0';
+  const VERSIONE_MOTORE = '0.6.0';
   const GAMMA_W = 9.81; // kN/m³
 
   const STATI = Object.freeze({
@@ -449,10 +449,16 @@
     return { CE, CB, CS, sporgenza };
   }
 
+  /** Avviso su ogni punto della prova DP convertita (LiquiSite 1.2, scheda S9). */
+  const AVVISO_N60_DP_CONVERTITA = 'N60 = N60,E da prova DP convertita (SoilSite, bozza): β e N_SPT,eq secondo EN ISO 22476-2, Allegato E, eq. E.3 (convenzione C1); E_R del penetrometro DP applicato come ipotesi di progetto; CE, CB, CR e CS non applicati (restano C_N iterativo, ΔN, rd, Kσ, MSF e CRR di B&I 2014).';
+
   /**
    * Boulanger & Idriss (2014) da SPT, deterministico.
    * punto: { z, N, FC, sv, sve }  sisma: { amax, Mw }
    * verticale: { CE, CB (default 1), CS (default 1), sporgenza (m, default 0) }
+   *   oppure, dalla 0.6.0 (LiquiSite 1.2, scheda S6): { ingressoN60: true } — punto.N è già N60
+   *   (N60,E di una prova DP convertita da SoilSite): CE, CB, CR e CS non si applicano (null nel risultato);
+   *   tutte le altre parti del metodo (C_N iterativo, ΔN, rd, Kσ, MSF, CRR) restano invariate.
    * opz: { maxIterazioni (default 100) }
    * La relazione probabilistica da SPT (Boulanger & Idriss 2012a) non è inclusa: PL = null.
    */
@@ -465,21 +471,29 @@
     if (pre && pre.stato === STATI.INPUT_NON_VALIDO) return pre;
     V.num('punto.N', punto.N, { min: 0 });
     V.num('punto.FC', punto.FC, { min: 0, max: 100 });
-    const vert = leggiVerticaleSpt(V, verticale, avvisi);
+    const ingressoN60 = verticale !== null && typeof verticale === 'object' && verticale.ingressoN60 === true;
+    const vert = ingressoN60 ? null : leggiVerticaleSpt(V, verticale, avvisi);
     const maxIter = V.num('opz.maxIterazioni', opz.maxIterazioni, { min: 1, facoltativo: true }) ?? 100;
     if (!V.ok()) return nonValido(metodo, punto.z, V.errori);
     if (pre) return pre;
 
     const { z, N, FC, sv, sve } = punto;
     const { amax, Mw } = sisma;
-    const { CE, CB, CS } = vert;
     avvisi.push(...avvisiProfonditaBI(z));
 
-    // N60 e (N1)60 [I&B 2010, Eq. 2.3, pag. 5]
-    const lunghezzaAste = vert.sporgenza + z;
-    const CR = crIdrissBoulanger2010(lunghezzaAste);
-    if (lunghezzaAste > 30) avvisi.push(avviso('ASTE_OLTRE_30M', 'fuori_campo', 'Aste oltre 30 m: CR = 1,00 fuori dalla tabella di I&B 2010 (pag. 9).'));
-    const N60 = N * CE * CB * CR * CS;
+    let CE = null, CB = null, CS = null, CR = null, lunghezzaAste = null, N60;
+    if (ingressoN60) {
+      // N60 dichiarato (N60,E da SoilSite): nessuna correzione dell'attrezzatura SPT (scheda S6)
+      N60 = N;
+      avvisi.push(avviso('N60_DA_DP_CONVERTITA', 'assunzione', AVVISO_N60_DP_CONVERTITA));
+    } else {
+      ({ CE, CB, CS } = vert);
+      // N60 e (N1)60 [I&B 2010, Eq. 2.3, pag. 5]
+      lunghezzaAste = vert.sporgenza + z;
+      CR = crIdrissBoulanger2010(lunghezzaAste);
+      if (lunghezzaAste > 30) avvisi.push(avviso('ASTE_OLTRE_30M', 'fuori_campo', 'Aste oltre 30 m: CR = 1,00 fuori dalla tabella di I&B 2010 (pag. 9).'));
+      N60 = N * CE * CB * CR * CS;
+    }
 
     // Δ(N1)60 [B&I 2014, Eq. 2.23, pag. 15]
     const dN = Math.exp(1.63 + 9.7 / (FC + 0.01) - Math.pow(15.7 / (FC + 0.01), 2));
@@ -1190,7 +1204,7 @@
   }
 
   return {
-    VERSIONE_MOTORE, GAMMA_W, STATI, Z_MAX_APP, TIPI_CPT, SOGLIE_ADDENSAMENTO_BI, SOGLIA_ADDENSAMENTO_KAYEN, CORREZIONE_CPTM, correggiQc1NcsCptm,
+    VERSIONE_MOTORE, GAMMA_W, STATI, AVVISO_N60_DP_CONVERTITA, Z_MAX_APP, TIPI_CPT, SOGLIE_ADDENSAMENTO_BI, SOGLIA_ADDENSAMENTO_KAYEN, CORREZIONE_CPTM, correggiQc1NcsCptm,
     Phi, PhiInv, tensioni,
     bi2014Spt, bi2014Cpt, cetin2018Spt, kayen2013Vs,
     rdCetin, crCetin, crIdrissBoulanger2010, icRobertsonWride, avvisiProfondita, avvisiProfonditaBI,
