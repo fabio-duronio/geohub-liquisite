@@ -143,8 +143,29 @@ Basta un criterio soddisfatto. L'app scrive «verifica omessa ai sensi del §7.1
 |---|---|---|
 | 1 | a_max in campo libero < 0,1 g | confronto diretto; se non soddisfatto, la Circolare (C7.11.3.4) chiede di approfondire le indagini per gli altri tre criteri |
 | 2 | falda media stagionale > 15 m, p.c. sub-orizzontale, fondazioni superficiali | le tre condizioni insieme |
-| 3 | sabbie pulite con (N₁)₆₀ > 30 o q_c1N > 180 | normalizzazione del **metodo principale** scelto, dichiarata in stampa (le NTC indicano solo la normalizzazione a 100 kPa); avviso se il valore supera la soglia di meno del 10 % (scelta di LiquiSite). Copertura e «sabbia pulita» (decisione D5 del 25/11/2026, scelte applicative di LiquiSite, non prescrizioni delle NTC): tolleranza fissa tra prove di 1,5 m (SPT) o 0,25 m (CPT), tra tetto saturo e prima prova, tra prove consecutive e tra ultima prova e letto; un intervallo oltre tolleranza rende il criterio non soddisfatto e i tratti scoperti non sono considerati sicuri. «Sabbia pulita» contraddetta dai dati (FC > 5 %; CPT senza FC misurato: Ic > 1,775, FC ≈ 5 % da B&I 2014 Eq. 2.30 con C_FC = 0, valore centrale, incertezza di ±0,29 su Ic non considerata) → non soddisfatto, senza deroga |
+| 3 | sabbie pulite con (N₁)₆₀ > 30 o q_c1N > 180 | normalizzazione del metodo scelto riportata a 100 kPa solo per questo criterio (vedi sotto), dichiarata in stampa; avviso se il valore supera la soglia di meno del 10 % (scelta di LiquiSite). Copertura e «sabbia pulita» (decisione D5 del 25/11/2026, scelte applicative di LiquiSite, non prescrizioni delle NTC): tolleranza fissa tra prove di 1,5 m (SPT) o 0,25 m (CPT), tra tetto saturo e prima prova, tra prove consecutive e tra ultima prova e letto; un intervallo oltre tolleranza rende il criterio non soddisfatto e i tratti scoperti non sono considerati sicuri. «Sabbia pulita» contraddetta dai dati (FC > 5 %; CPT senza FC misurato: Ic > 1,775, FC ≈ 5 % da B&I 2014 Eq. 2.30 con C_FC = 0, valore centrale, incertezza di ±0,29 su Ic non considerata) → non soddisfatto, senza deroga |
 | 4 | curva granulometrica esterna ai fusi della Fig. 7.11.1 ((a) U_c < 3,5; (b) U_c > 3,5) | vedi sotto |
+
+### Criterio 3: rinormalizzazione a 100 kPa (dalla 1.3, scelta di LiquiSite)
+
+Le NTC indicano la normalizzazione a 100 kPa. Solo per il confronto del criterio 3, con lo stesso esponente m del punto (FS, CRR, IL e cedimenti non cambiano):
+
+- SPT: (N₁)₆₀,₁₀₀ = (N₁)₆₀ · C_N,100 / C_N;
+- CPT: q_c1N,100 = q_c1N · (P_a/100) · C_N,100 / C_N;
+- C_N,100 = min((100/σ'_v)^m; C_max). Boulanger & Idriss: m dalle Eq. 2.15b/c con il valore a convergenza, C_max = 1,7; Cetin et al.: m = 0,5, C_max = 2,0, C_S invariato.
+
+Con P_a = 101,325 kPa la rinormalizzazione a 100 kPa di tutta la formula aumenta q_c1N di circa 0,3–1,0 % dove C_N non è limitato (circa 0,85–0,9 % vicino alla soglia 180) e fino a 1,3 % dove C_N è al limite 1,7; l'esclusione diventa quindi leggermente più facile per la CPT. Per la SPT lo stesso criterio riduce (N₁)₆₀ di circa 0,3–1,0 % dove C_N non è limitato. È una scelta del software, applicata con la stessa definizione a CPT e SPT.
+
+### Soglie che escludono punti e soglia di «sabbia pulita»
+
+- q_c1Ncs > 211, (N₁)₆₀cs > 37 e V_s1 > 277 m/s come esclusioni dal calcolo (F(z) = 0, ε_v = 0; DP convertita: «non valutato») sono scelte di LiquiSite: in Boulanger & Idriss (2014) 211 e 37 limitano solo C_σ; 277 non compare in Kayen et al. (2013).
+- I_c = 1,775 (FC = 5 %, Boulanger & Idriss 2014, C_FC = 0) è meno cautelativa di I_c = 1,64 (Robertson & Wride 1998, Eq. 6–7). La soglia non cambia con il C_FC dello scenario.
+
+### Ipotesi dichiarate (dalla 1.3)
+
+- K_α = 1,0: valido per campo libero e p.c. sub-orizzontale; non per pendii, rilevati o terreni con tensioni tangenziali statiche significative.
+- a_max/g: con provenienza «pericolosità di base» l'app avvisa, senza bloccare, se |a_max − (a_g/g)·S_S·S_T| supera max(0,002; 2 %) o se i due valori stanno ai lati opposti di 0,1 g.
+- Strati liquefacibili (almeno un punto con FS minore del FS di riferimento, scelta di LiquiSite): avviso di confermare la categoria di sottosuolo (NTC 2018, §3.2.2, Tab. 3.2.II; v. anche Circolare C3.2.2).
 
 ### Fusi della Fig. 7.11.1
 

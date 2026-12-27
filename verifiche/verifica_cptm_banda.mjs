@@ -169,18 +169,18 @@ prova('applicativo', () => {
   void ultimo;
 
   // P5: formato del progetto 3; dalla v1.2 il writer scrive 4 (DPEQ) e i file 1–3 restano leggibili
-  check('P5: VERSIONE_FORMATO = 4 (v1.2)', P.VERSIONE_FORMATO === 4, String(P.VERSIONE_FORMATO));
+  check('P5: VERSIONE_FORMATO = 5 (v1.3)', P.VERSIONE_FORMATO === 5, String(P.VERSIONE_FORMATO));
   const prx = P.copia(pr); prx.prove.push(pv);
   const ser = JSON.parse(P.salvaProgetto(prx));
-  check('P5: il writer scrive 4', ser.versioneFormato === 4, String(ser.versioneFormato));
-  for (const v of [1, 2, 3, 4]) {
+  check('P5: il writer scrive 5', ser.versioneFormato === 5, String(ser.versioneFormato));
+  for (const v of [1, 2, 3, 4, 5]) {
     const o = P.copia(ser); o.versioneFormato = v;
     if (v < 3) o.prove = o.prove.filter(x => x.tipo !== 'CPTM');
     check('P5: formato ' + v + ' letto', P.validaProgetto(o).ok === true, JSON.stringify(P.validaProgetto(o).errori || []).slice(0, 200));
   }
-  const o4 = P.copia(ser); o4.versioneFormato = 5;
+  const o4 = P.copia(ser); o4.versioneFormato = 6;
   const v4 = P.validaProgetto(o4);
-  check('P5: formato 5 rifiutato con «aggiorna l\'app»', v4.ok === false && (v4.errori || []).some(e => /aggiorna l'app/.test(e.motivo)));
+  check('P5: formato 6 rifiutato con «aggiorna l\'app»', v4.ok === false && (v4.errori || []).some(e => /aggiorna l'app/.test(e.motivo)));
 });
 
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');

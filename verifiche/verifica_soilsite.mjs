@@ -116,10 +116,10 @@ const lungo = LS.leggiFile(varia(p => { p.strumento.E_R_motivazione = 'x'.repeat
 check('testi lunghi troncati', lungo.ok && lungo.soilsite.ERmotivazione.length === 300 && lungo.soilsite.idProva.length === 120 && lungo.soilsite.file.length === 200);
 
 // ---------------------------------------------------------------------------
-console.log('4. Formato del progetto 4');
+console.log('4. Formato del progetto 5');
 check('tipo DPEQ: colonne z, N e solo B&I 2014', JSON.stringify(P.TIPI_PROVA.DPEQ.colonne) === '["z","N"]' && JSON.stringify(P.METODI_PER_TIPO.DPEQ) === '["bi2014Spt"]');
 check('DPEQ non nell\'importazione CSV; FC solo dallo strato', P.TIPI_PROVA.DPEQ.soloDaSoilSite === true && P.TIPI_PROVA.DPEQ.facoltative.length === 0);
-check('formato scritto 4, letti 1–4', P.VERSIONE_FORMATO === 4 && JSON.stringify(P.VERSIONI_FORMATO_LETTE) === '[1,2,3,4]');
+check('formato scritto 5, letti 1–5', P.VERSIONE_FORMATO === 5 && JSON.stringify(P.VERSIONI_FORMATO_LETTE) === '[1,2,3,4,5]');
 check('etichetta della colonna N per DPEQ', P.etichettaColonna('DPEQ', 'N').startsWith('N60,E') && P.etichettaColonna('SPT', 'N') === 'N SPT');
 const pr = P.nuovoProgetto();
 const pv = P.nuovaProva('DPEQ', 'DP1 da SoilSite');
@@ -131,7 +131,7 @@ Object.assign(sc, { Mw: 6.2, amax: 0.25, zFalda: 2.0, magnitudo: { origine: 'man
     { id: 's3', da: 6, a: 8, gamma: 19, gammaSat: 20, FC: 5, descrizione: 'sabbia' }] });
 pr.prove.push(pv); pr.scenari.push(sc); pr.provaAttiva = pv.id; pr.scenarioAttivo = sc.id;
 const salvato = P.salvaProgetto(pr), j = JSON.parse(salvato);
-check('file salvato in formato 4', j.versioneFormato === 4);
+check('file salvato in formato 5', j.versioneFormato === 5);
 const ap = P.apriProgetto(salvato);
 check('riapertura senza errori', ap.ok, JSON.stringify(ap.errori));
 check('riapertura: dati e provenienza identici', ap.ok && JSON.stringify(ap.progetto.prove[0].dati) === JSON.stringify(pv.dati) && JSON.stringify(ap.progetto.prove[0].soilsite) === JSON.stringify(pv.soilsite));
@@ -150,7 +150,7 @@ errAp('DPEQ con N grezzo non allineato', o => { o.prove[0].soilsite.nGrezzo.pop(
 errAp('DPEQ con colonna FC', o => { o.prove[0].colonne.push('FC'); o.prove[0].dati.forEach(r => r.push(10)); }, 'colonna non ammessa');
 errAp('N60,E modificato a mano (audit finale, voce 6)', o => { o.prove[0].dati[3][1] += 0.5; }, 'N60,E non coerente con β, N grezzo ed E_R');
 errAp('E_R modificato a mano', o => { o.prove[0].soilsite.ER = 70; }, 'N60,E non coerente');
-errAp('formato 5', o => { o.versioneFormato = 5; }, 'aggiorna l\'app');
+errAp('formato 6', o => { o.versioneFormato = 6; }, 'aggiorna l\'app');
 const f3 = JSON.parse(salvato); f3.versioneFormato = 3; f3.prove = []; f3.scenari = [];
 check('file di formato 3 senza DPEQ ancora leggibile', P.apriProgetto(JSON.stringify(f3)).ok);
 const pv2 = P.copia(pv); pv2.soilsite.ER = 80;

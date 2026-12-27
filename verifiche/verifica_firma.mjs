@@ -66,5 +66,21 @@ const csv = XP.csvRisultati(pr, pv, sc, r, { versioni: ver });
 check('CSV: versioni e firma del rapporto', csv.includes('indici ' + ver.indici) && csv.includes('cedimenti ' + ver.cedimenti) && csv.includes('ZS9 1.2.1') && csv.includes('firma del rapporto;' + fr), true);
 check('CSV senza versioni: nessuna riga dei moduli', XP.csvRisultati(pr, pv, sc, r).includes('firma del rapporto'), false);
 
+// v1.3.0: i campi facoltativi di sito non cambiano la firma se vuoti (valori di riferimento calcolati col codice 1.2.0)
+{
+  const es = E.progettoEsempio(), pe = es.prove[0], se = es.scenari[0];
+  pe.id = 'p'; se.provaId = 'p'; se.id = 'x';
+  se.amaxMeta = { ...P.amaxMetaVuoti(), origine: 'base', statoLimite: 'SLV', TR: 475, ag: 0.2, SS: 1.4, ST: 1, nota: 'prova' };
+  const base = { ...se, strati: se.strati.map((t, i) => ({ ...t, id: 's' + i })), esclusione: P.esclusioneVuota() };
+  const v = { motore: 'm', indici: 'i', cedimenti: 'c', zs9: 'z' };
+  const rif = '03b61f38c3a2f6b53c8f02e5d1fce4c4b5af560daf99891303f14838ba983708';
+  check('firma del rapporto identica alla 1.2.0', P.firmaRapporto(pe, base, v), rif);
+  check('con «sito» vuoto: firma identica', P.firmaRapporto(pe, { ...base, sito: { F0: null, TCs: null, categoria: null, topografica: null } }, v), rif);
+  check('con categoria compilata: firma del rapporto diversa', P.firmaRapporto(pe, { ...base, sito: { categoria: 'C' } }, v) !== rif, true);
+  check('con categoria compilata: firma di calcolo invariata', P.firmaInput(pe, { ...base, sito: { categoria: 'C' } }, 'm'), P.firmaInput(pe, base, 'm'));
+  const righe = F.calcolaScenario(pe, se, L).righe;
+  check('FS dell\'esempio identici alla 1.2.0', P.sha256(JSON.stringify(righe.map(x => x.valori?.FS ?? null))), 'ac210e554d5b3502b749d73a80b08762aac59a069f0b37a762d559d355528977');
+}
+
 console.log('Risultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');
 process.exit(ko ? 1 : 0);

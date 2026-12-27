@@ -246,7 +246,7 @@
     const opz = (v, sel, t) => '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + esc(t) + '</option>';
     // Ordine (v1.1.1): valore di a_max, spiegazione, origine, poi i dati dell'origine a coppie e la nota.
     let h = '<div class="mw-blocco amax-blocco"><div class="group-label">Accelerazione a<sub>max</sub> in superficie</div>' +
-      '<div class="field"><label for="scAmax">a<sub>max</sub> in superficie [g]</label><input type="text" inputmode="decimal" step="0.001" min="0" id="scAmax" value="' + esc(sc.amax ?? '') + '" aria-describedby="scAmaxAvv"><div class="field-warn" id="scAmaxAvv" role="status" hidden></div></div>' +
+      '<div class="field"><label for="scAmax">a<sub>max</sub>/g in superficie</label><input type="text" inputmode="decimal" step="0.001" min="0" id="scAmax" value="' + esc(sc.amax ?? '') + '" aria-describedby="scAmaxAvv"><div class="field-warn" id="scAmaxAvv" role="status" hidden></div></div>' +
       HINT_AMAX +
       '<div class="field"><label for="scAmaxOrigine">Provenienza di a<sub>max</sub></label><select id="scAmaxOrigine">' +
       opz('', m.origine || '', 'non indicata') + P.ORIGINI_AMAX.map(o => opz(o, m.origine, P.NOMI_ORIGINI_AMAX[o])).join('') + '</select></div>';
@@ -264,7 +264,45 @@
       const c = visibili.filter(([, k]) => gruppo.includes(k));
       if (c.length) h += c.length > 1 ? '<div class="field-row">' + c.map(campo).join('') + '</div>' : campo(c[0]);
     }
-    return h + '<div class="hint" id="scAmaxProv" role="status"></div></div>';
+    return h + '<div class="hint" id="scAmaxProv" role="status"></div></div>' + bloccoSito(sc);
+  }
+
+  /** Pedici per le grandezze di avvisi ed etichette di maturità (testo già con escape). */
+  const pedici = (t) => LS.grandezzeHtml(t).replace(/q_c1Ncs/g, 'q<sub>c1Ncs</sub>').replace(/K_α/g, 'K<sub>α</sub>').replace(/a_max/g, 'a<sub>max</sub>').replace(/a_g/g, 'a<sub>g</sub>').replace(/S_S/g, 'S<sub>S</sub>').replace(/S_T/g, 'S<sub>T</sub>');
+
+  /** Dati di sito facoltativi (v1.3.0): documentazione, non entrano nel calcolo. */
+  function bloccoSito(sc) {
+    const s = { ...P.sitoVuoto(), ...(sc.sito || {}) };
+    const scelta = (id, etichetta, valori, v) => '<div class="field"><label for="' + id + '">' + etichetta + '</label><select id="' + id + '"><option value="">non indicata</option>' +
+      valori.map(o => '<option value="' + o + '"' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select></div>';
+    const numero = (id, etichetta, v) => '<div class="field"><label for="' + id + '">' + etichetta + '</label><input type="text" inputmode="decimal" id="' + id + '" value="' + esc(v ?? '') + '"></div>';
+    return '<details id="scSito"' + (P.sitoCanonico(s) ? ' open' : '') + '><summary>Dati di sito (facoltativi)</summary>' +
+      numero('scSitoF0', 'F<sub>0</sub>', s.F0) + numero('scSitoTC', 'T*<sub>C</sub> [s]', s.TCs) +
+      scelta('scSitoCat', 'Categoria di sottosuolo', P.CATEGORIE_SOTTOSUOLO, s.categoria) +
+      scelta('scSitoTopo', 'Categoria topografica', P.CATEGORIE_TOPOGRAFICHE, s.topografica) +
+      '<div class="hint">Compaiono in stampa e CSV; non entrano nel calcolo.</div></details>';
+  }
+
+  function collegaSito(sc) {
+    const scrivi = (k, v) => {
+      const s = P.sitoCanonico({ ...P.sitoVuoto(), ...(sc.sito || {}), [k]: v });
+      if (s) sc.sito = s; else delete sc.sito;
+      inputCambiato();
+    };
+    for (const [id, k] of [['scSitoF0', 'F0'], ['scSitoTC', 'TCs']]) { const el = $(id); if (el) el.addEventListener('input', () => { const v = leggiNumero(el); scrivi(k, isNum(v) ? v : null); }); }
+    for (const [id, k] of [['scSitoCat', 'categoria'], ['scSitoTopo', 'topografica']]) { const el = $(id); if (el) el.addEventListener('change', () => scrivi(k, el.value || null)); }
+  }
+
+  /** In cima (v1.3.0): maturità del metodo in uso e, con la CPT meccanica, l'avviso fisso. */
+  function renderMaturita() {
+    const pv = prova(), sc = scenario();
+    const box = $('maturita'), cptm = $('avvisoCptm');
+    const attivo = !!(pv && sc);
+    box.hidden = !attivo;
+    box.innerHTML = attivo ? 'LiquiSite: ' + esc(P.MATURITA_APP) + '. ' + pedici(esc(P.maturitaMetodo(pv.tipo, sc.metodo))) + '. IL e cedimenti: ' + esc(P.MATURITA_IL) + '.' : '';
+    const testo = attivo ? P.avvisiDichiarati(pv, sc, null).find(a => a.codice === 'CPTM_NON_VALIDATA') : null;
+    cptm.hidden = !testo;
+    cptm.innerHTML = testo ? pedici(esc(testo.testo)) : '';
   }
 
   function aggiornaStatoProvenienza(sc) {
@@ -351,6 +389,7 @@
     }); num('scAmax', v => { sc.amax = v; aggiornaAvvisoAmax(); });
     aggiornaAvvisoAmax();
     collegaProvenienzaAmax(sc);
+    collegaSito(sc);
     box.querySelectorAll('input[name="scMwOrig"]').forEach(el => el.addEventListener('change', () => {
       sc.magnitudo = { ...MG.datiMagnitudo(sc), origine: el.value };
       if (el.value === 'zs9') MG.applicaProposta(sc, proposta());
@@ -506,6 +545,7 @@
   function renderStato() {
     const sc = scenario();
     const el = $('statoCalcolo');
+    renderMaturita();
     $('btnCalcola').disabled = !sc;
     if (!sc) { el.innerHTML = ''; return; }
     const st = statoRisultato(sc), r = risultatoDi(sc);
@@ -521,6 +561,7 @@
   function inputCambiato() {
     svuotaStampa();
     renderStato();
+    aggiornaAvvisoAmax();
     renderRiepilogo();
     aggiornaVeli();
     if (S.tab === 'confronto') renderConfronto();
@@ -565,6 +606,7 @@
     if (ind.stato !== 'calcolato') return '<div class="blocco-il"><b>Indice IL (Iwasaki): ' + esc(testoIL(ind)) + '</b></div>';
     const sp = ind.spessori;
     return '<div class="blocco-il"><div><span class="eyebrow">INDICE DEL POTENZIALE DI LIQUEFAZIONE · IWASAKI · 0–20 m</span>' +
+      '<div class="hint">IL e cedimenti: ' + esc(P.MATURITA_IL) + '.</div>' +
       '<div class="il-valore num">IL ' + (ind.completo ? '= ' : '') + esc(testoIL(ind)) + '</div></div>' +
       '<span>' + (ind.completo ? 'Profilo coperto in 0–20 m.' : 'Copertura incompleta in 0–20 m: ' + fmt(sp.ignoto, 2) + ' m senza risultato (dati mancanti, non calcolati o non indagati): contributo nullo nel valore inferiore, contributo massimo del modello nel superiore: limiti convenzionali del modello, non un intervallo di confidenza né un massimo fisico garantito. Nessun tratto ignoto è considerato sicuro.') +
       ' Spessori: FS calcolato ' + fmt(sp.FS, 2) + ' m (di cui FS &lt; 1 ' + fmt(sp.liquefacibileFSmin1, 2) + ' m), sopra falda ' + fmt(sp.sopraFalda, 2) + ' m, esclusi per comportamento argilloso (Ic oltre soglia, FS N.A., nessun contributo) ' + fmt(sp.argilloso, 2) + ' m' + (sp.addensato > 0 ? ', oltre il campo della correlazione per addensamento (non liquefacibili, FS non calcolato, nessun contributo) ' + fmt(sp.addensato, 2) + ' m' : '') + '. Senza classi: il giudizio resta del progettista.</span></div>';
@@ -840,7 +882,7 @@
     let t = '<b>z = ' + fmt(x.z) + ' m</b> · stato: ' + esc(F.ETICHETTE_STATI[x.stato] || x.stato);
     if (x.stato === 'calcolato') t += ' · FS = <span class="num">' + fmt(x.valori.FS) + '</span> · CSR = <span class="num">' + fmt(x.valori.CSR, 3) + '</span>';
     if (x.motivo) t += '<br>' + esc(x.motivo);
-    if (x.avvisi.length) t += '<br>Avvisi: ' + x.avvisi.map(a => esc(a.messaggio)).join(' · ');
+    if (x.avvisi.length) t += '<br>Avvisi: ' + x.avvisi.map(a => esc(P.testoAvviso(a))).join(' · ');
     t += ' <button class="btn-link" type="button" id="vaiTabella">vedi in tabella</button>';
     el.innerHTML = t;
     $('vaiTabella').addEventListener('click', () => { mostraTab('tabelle'); seleziona(S.selezione); });
@@ -1078,10 +1120,13 @@
     if (st !== 'aggiornato') h += '<div class="alert alert-warn">Risultati del calcolo ' + (st === 'assente' ? 'assenti' : 'non aggiornati') + ': il criterio 3 usa i valori normalizzati del metodo e resta sospeso fino al calcolo.</div>';
 
     h += '<div class="section-title">Dati di sito</div><div class="escl-sito">' +
-      '<div class="field"><label>a<sub>max</sub> al p.c. in campo libero [g]</label><input type="text" value="' + (isNum(sc.amax) ? fmt(sc.amax, 3) : '') + '" disabled><div class="hint">dallo scenario</div></div>' +
-      '<div class="field"><label for="exFalda">Falda media stagionale [m dal p.c.]</label><input type="text" inputmode="decimal" id="exFalda" value="' + esc(isNum(dati.faldaMediaStagionale) ? String(dati.faldaMediaStagionale).replace('.', ',') : '') + '"><div class="hint">può differire dalla falda di verifica (' + fmt(sc.zFalda) + ' m)</div></div>' +
+      '<div class="field"><label>a<sub>max</sub>/g al p.c. in campo libero</label><input type="text" value="' + (isNum(sc.amax) ? fmt(sc.amax, 3) : '') + '" disabled><div class="hint">dallo scenario</div></div>' +
+      '<div class="field"><label for="exFalda">Falda media stagionale [m dal p.c.]</label><input type="text" inputmode="decimal" id="exFalda" value="' + esc(isNum(dati.faldaMediaStagionale) ? String(dati.faldaMediaStagionale).replace('.', ',') : '') + '"><div class="hint">media stagionale, per il criterio 2; può differire dalla falda di verifica (' + fmt(sc.zFalda) + ' m)</div></div>' +
       '<div class="field"><label for="exPc">Piano campagna sub-orizzontale</label>' + sceltaSiNo('exPc', dati.pcSubOrizzontale) + '</div>' +
       '<div class="field"><label for="exFond">Fondazioni superficiali</label>' + sceltaSiNo('exFond', dati.fondazioniSuperficiali) + '</div></div>';
+
+    const avvFalda = P.avvisiDichiarati(pv, sc, null).find(a => a.codice === 'FALDA_MEDIA');
+    if (avvFalda) h += '<div class="alert alert-warn">' + pedici(esc(avvFalda.testo)) + '</div>';
 
     // albero dei criteri
     const c1 = v.criteri.c1, c2 = v.criteri.c2;
@@ -1106,7 +1151,7 @@
       dett += '<div class="section-title">Strato ' + fmt(sel.da) + '–' + fmt(sel.a) + ' <span style="text-transform:none">m</span></div><p class="escl-desc">' + esc(sel.descrizione || '—') + (sel.pertinente ? '' : ' · <b>non pertinente</b>: sopra la falda di verifica o oltre 20 m') + '</p>';
       dett += '<div class="escl-blocco"><div class="escl-tit">' + icona(iconaCriterio(c3)) + ' <b>Criterio 3</b> · sabbie pulite con ' + (c3.grandezza ? esc(c3.grandezza) + ' > ' + c3.soglia : '(N1)60 > 30 o qc1N > 180') + '</div>' +
         '<div class="field"><label for="exSabbia">Strato costituito da sabbie pulite</label>' + sceltaSiNo('exSabbia', sel.dati.sabbiaPulita) + '<div class="hint">giudizio del geologo, da granulometria e descrizione</div></div>' +
-        (isNum(c3.punti) ? '<p class="hint">Punti saturi nello strato: ' + c3.punti + (c3.mancanti ? ' (senza ' + esc(c3.grandezza) + ': ' + [c3.conIcOltre ? c3.conIcOltre + ' con Ic oltre la soglia' : '', c3.mancanti - c3.conIcOltre ? (c3.mancanti - c3.conIcOltre) + ' per dati mancanti o non calcolati' : ''].filter(Boolean).join(', ') + ')' : '') + ' · minimo ' + esc(c3.grandezza) + ' = ' + fmt(c3.minimo, 1) + ' · oltre soglia: ' + c3.sopraSoglia + '. Normalizzazione: ' + esc(P.NOMI_METODI[sc.metodo]) + '.</p>' : '') +
+        (isNum(c3.punti) ? '<p class="hint">Punti saturi nello strato: ' + c3.punti + (c3.mancanti ? ' (senza ' + esc(c3.grandezza) + ': ' + [c3.conIcOltre ? c3.conIcOltre + ' con Ic oltre la soglia' : '', c3.mancanti - c3.conIcOltre ? (c3.mancanti - c3.conIcOltre) + ' per dati mancanti o non calcolati' : ''].filter(Boolean).join(', ') + ')' : '') + ' · minimo ' + esc(c3.grandezza) + ' = ' + fmt(c3.minimo, 1) + ' · oltre soglia: ' + c3.sopraSoglia + '. Normalizzazione: ' + esc(P.NOMI_METODI[sc.metodo]) + ', riportata a 100 kPa solo per questo criterio' + (sc.metodo === 'bi2014Cpt' ? ' (rispetto a 101,325 kPa q<sub>c1N</sub> aumenta di ~0,3–1,3 %, circa 0,9 % vicino a 180: scelta di LiquiSite)' : '') + '.</p>' : '') +
         '<p class="escl-motivo">' + esc(c3.motivo || '') + '</p>' +
         (c3.trattiScoperti && c3.trattiScoperti.length ? '<p class="hint">Tratti saturi non coperti da prove (distanza oltre ' + fmt(c3.tolleranza, 2) + ' m, criterio di screening di LiquiSite): ' + c3.trattiScoperti.map(t => fmt(t.da, 2) + '–' + fmt(t.a, 2) + ' m').join(', ') + '. Non sono considerati sicuri.</p>' : '') +
         '</div>';
@@ -1173,8 +1218,9 @@
   /** Avviso di plausibilità di amax (unità), senza ridisegnare i campi. */
   function aggiornaAvvisoAmax() {
     const sc = scenario(), box = $('scAmaxAvv'); if (!sc || !box) return;
-    const a = F.avvisiScenario(sc).find(x => x.campo === 'amax');
-    box.textContent = a ? a.messaggio : ''; box.hidden = !a;
+    const a = F.avvisiScenario(sc).find(x => x.campo === 'amax'), c = P.controlloAmax(sc);
+    const testo = [a ? a.messaggio : '', c && c.avviso ? c.testo : ''].filter(Boolean).join(' ');
+    box.textContent = testo; box.hidden = !testo;
   }
   /** Aggiorna proposta, errori e avvisi della Mw senza ridisegnare i campi (il cursore resta dov'è). */
   function aggiornaMsgMw() {
@@ -1278,6 +1324,7 @@
       h += '<div class="alert alert-danger"><span class="alert-title">Input non validi</span><ul>' + r.errori.map(e => '<li>' + esc(e.campo) + ': ' + esc(e.motivo) + '</li>').join('') + '</ul></div>';
       box.innerHTML = h; return;
     }
+    h += '<div class="section-title">Ipotesi e dati dichiarati</div><ul>' + P.avvisiDichiarati(pv, sc, r).map(a => '<li>' + pedici(esc(a.testo)) + '</li>').join('') + '</ul>';
     const mg = MG.statoMagnitudo(sc, proposta());
     if (mg.errori.length || mg.avvisi.length) h += '<div class="section-title">Magnitudo M<sub>w</sub></div><ul>' +
       mg.errori.map(e => '<li><b>Da correggere prima di stampa ed esportazione:</b> ' + esc(e.motivo) + '</li>').join('') + mg.avvisi.map(a => '<li>' + esc(a.testo) + '</li>').join('') + '</ul>';
@@ -1293,7 +1340,7 @@
     h += '<div class="hint" style="margin-top:6px;">Un intervallo non calcolato non è un intervallo «sicuro». Le profondità oltre ' + fmt(q.profonditaIndagata ? q.profonditaIndagata.a : 0) + ' m non sono indagate.</div>';
     h += '<div class="section-title">Avvisi del metodo e dell\'app</div>';
     h += q.avvisi.length ? '<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">codice</th><th scope="col">tipo</th><th scope="col">punti</th><th scope="col">z<span class="u">[m]</span></th><th scope="col" style="text-align:left;">messaggio</th></tr></thead><tbody>' +
-      q.avvisi.map(a => '<tr><td>' + esc(a.codice) + '</td><td>' + esc(a.tipo) + '</td><td>' + esc(a.n) + '</td><td>' + fmt(a.zDa) + '–' + fmt(a.zA) + '</td><td class="txt">' + esc(a.messaggio) + '</td></tr>').join('') + '</tbody></table></div>'
+      q.avvisi.map(a => '<tr><td>' + esc(a.codice) + '</td><td>' + esc(a.tipo) + '</td><td>' + esc(a.n) + '</td><td>' + fmt(a.zDa) + '–' + fmt(a.zA) + '</td><td class="txt">' + esc(P.testoAvviso(a)) + '</td></tr>').join('') + '</tbody></table></div>'
       : '<div class="hint">Nessun avviso.</div>';
     h += '<div class="section-title">Assunzioni</div><ul>' + q.assunzioni.map(a => '<li>' + esc(a.descrizione) + (a.n ? ' <span class="hint">(' + esc(a.n) + ' punti)</span>' : '') + '</li>').join('') +
       (pv.tipo === 'CPTE' ? '' : '') + '</ul>';
@@ -1749,7 +1796,7 @@
     const conCurva = v.strati.filter(x => x.dati.curva && x.dati.curva.length);
     if (conCurva.length) h += '<div class="st-grafici st-fusi">' + conCurva.map(x => '<figure><img alt="Curva granulometrica" src="' +
       Gr.immagineDa(Gr.fusoGranulometrico, { fusi: fusiDaMostrare(x.c4), curva: x.dati.curva }, 520, 380) + '"><figcaption>Strato ' + fmt(x.da) + '–' + fmt(x.a) + ' m' + (x.dati.campione ? ' · ' + esc(x.dati.campione) : '') + '</figcaption></figure>').join('') + '</div>';
-    h += '<p class="st-nota">' + v.note.map(esc).join(' ') + ' Criterio 3: per strato, con la normalizzazione del metodo ' + esc(P.NOMI_METODI[sc.metodo]) + '; lo strato è escluso solo se dichiarato sabbia pulita e se tutti i punti saturi superano la soglia. Criterio 4: fusi digitalizzati dalla Fig. 7.11.1, nessuna estrapolazione della curva, esito confermato dal geologo.</p>';
+    h += '<p class="st-nota">' + v.note.map(esc).join(' ') + ' Criterio 3: per strato, con la normalizzazione del metodo ' + esc(P.NOMI_METODI[sc.metodo]) + ' riportata a 100 kPa (solo per questo criterio' + (sc.metodo === 'bi2014Cpt' ? '; rispetto a 101,325 kPa q<sub>c1N</sub> aumenta di ~0,3–1,3 %, circa 0,9 % vicino a 180: scelta di LiquiSite, come per la SPT' : '') + '); lo strato è escluso solo se dichiarato sabbia pulita e se tutti i punti saturi superano la soglia. Criterio 4: fusi digitalizzati dalla Fig. 7.11.1, nessuna estrapolazione della curva, esito confermato dal geologo.</p>';
     return h;
   }
 
@@ -1767,6 +1814,9 @@
     if (sc.metodo === 'cetin2018Spt' || sc.metodo === 'kayen2013Vs') opz = 'V*s,12 ' + fmt(sc.opzioni.Vs12, 0) + ' m/s';
     let h = '<div class="st-testata"><div class="st-titolo">GeoHub-LiquiSite – Verifica a liquefazione</div>' +
       '<div class="st-norma">Metodi semplificati · NTC 2018 §7.11.3.4 · Circolare 21/01/2019 n. 7, C7.11.3.4</div></div>';
+    const avvisi = P.avvisiDichiarati(pv, sc, r), cptm = avvisi.find(a => a.codice === 'CPTM_NON_VALIDATA');
+    if (cptm) h += '<p class="st-nota"><b>' + pedici(esc(cptm.testo)) + '</b></p>';
+    h += '<p class="st-nota">LiquiSite: ' + esc(P.MATURITA_APP) + '. ' + pedici(esc(P.maturitaMetodo(pv.tipo, sc.metodo))) + '. IL e cedimenti: ' + esc(P.MATURITA_IL) + '.</p>';
     h += '<div class="st-h">1. Dati</div><table class="st-tab"><tbody>' +
       riga('Progetto', esc(S.pr.progetto.titolo || '—')) + riga('Sito', esc(S.pr.progetto.sito || '—')) +
       (S.pr.progetto.autore ? riga('Autore', esc(S.pr.progetto.autore)) : '') +
@@ -1774,7 +1824,8 @@
       riga('Provenienza dei dati', esc(pv.provenienza || '—')) +
       riga('Parametri della prova', esc(parProva || '—')) +
       riga('Scenario', esc(sc.nome)) + riga('Metodo', esc(P.NOMI_METODI[sc.metodo]) + (opz ? ' · ' + esc(opz) : '')) +
-      riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('amax in superficie', fmt(sc.amax, 3) + ' g – ' + esc(P.provenienzaAmax(sc).testo)) + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
+      riga('Magnitudo Mw', fmt(sc.Mw) + ' – ' + esc(MG.ETICHETTE_ORIGINE[MG.datiMagnitudo(sc).origine]) + ' (vedi 1.1)') + riga('a<sub>max</sub>/g in superficie', fmt(sc.amax, 3) + ' – ' + esc(P.provenienzaAmax(sc).testo)) + riga('Falda di verifica', fmt(sc.zFalda) + ' m dal p.c.') +
+      (P.testoSito(sc.sito) ? riga('Dati di sito dichiarati', esc(P.testoSito(sc.sito))) : '') +
       (sc.note ? riga('Note e fonti dei parametri', esc(sc.note)) : '') + '</tbody></table>';
     if (pv.tipo === 'DPEQ') h += '<p class="st-nota"><b>Provenienza della prova (SoilSite)</b></p>' + bloccoProvenienzaDpeq(pv, true);
     h += '<table class="st-tab num"><thead><tr><th>da [m]</th><th>a [m]</th><th>γ [kN/m³]</th><th>γsat [kN/m³]</th><th>FC [%]</th><th>descrizione</th></tr></thead><tbody>' +
@@ -1791,7 +1842,7 @@
       (q.fs0 ? riga('Punti con fs = 0 kPa non calcolati (sotto falda, esclusi dal FS minimo)', esc(F.testoFs0(q.fs0))) : '') +
       riga('FS di riferimento', fmt(F.fsRiferimento(sc)) + ' · punti calcolati con FS < 1: ' + nFS(r, 1) + '; con FS < ' + fmt(F.fsRiferimento(sc)) + ': ' + nFS(r, F.fsRiferimento(sc))) +
       (r.cedimenti && r.cedimenti.stato === 'calcolato' ? riga('Cedimento post-sismico da CPT (Zhang et al. 2002, 0–20 m)', esc(testoCedimento(r.cedimenti)) + (r.cedimenti.completo ? '' : ' — copertura incompleta: contributo nullo nel valore inferiore, deformazione della curva limite ' + fmt(r.cedimenti.epsLimite, 2) + ' % nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)')) : '') +
-      riga('Indice IL (Iwasaki, 0–20 m, senza classi)' + (pv.tipo === 'DPEQ' ? ' (bozza, DP convertita)' : ''), r.indiceIL ? esc(testoIL(r.indiceIL)) + (r.indiceIL.stato === 'calcolato' && !r.indiceIL.completo ? ' — copertura incompleta: ' + fmt(r.indiceIL.spessori.ignoto, 2) + ' m senza risultato, con contributo nullo nel valore inferiore e contributo massimo del modello nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)' : '') : '–') +
+      riga('Indice IL (Iwasaki, 0–20 m, senza classi; ' + esc(P.MATURITA_IL) + ')' + (pv.tipo === 'DPEQ' ? ' (bozza, DP convertita)' : ''), r.indiceIL ? esc(testoIL(r.indiceIL)) + (r.indiceIL.stato === 'calcolato' && !r.indiceIL.completo ? ' — copertura incompleta: ' + fmt(r.indiceIL.spessori.ignoto, 2) + ' m senza risultato, con contributo nullo nel valore inferiore e contributo massimo del modello nel superiore (limiti convenzionali del modello, non un intervallo di confidenza)' : '') : '–') +
       (r.esclusioneStrati && r.esclusioneStrati.esclusi.length && r.indiceIL && r.indiceIL.stato === 'calcolato' ? riga('Strati esclusi motivatamente (convenzione applicativa di GeoHub, F = 0 in IL, εv = 0 nel cedimento)', fmt(r.indiceIL.spessori.escluso, 2) + ' m: ' + r.esclusioneStrati.esclusi.map(e => fmt(e.da, 2) + '–' + fmt(e.a, 2) + ' m, ' + esc(e.etichetta) + ' — ' + esc(e.motivazione)).join('; ')) : '') +
       riga('Intervalli non calcolati', q.intervalliNonCalcolati.length ? q.intervalliNonCalcolati.map(i => fmt(i.da) + '–' + fmt(i.a) + ' m: ' + esc(i.codice && F.MOTIVI_BREVI[i.codice] ? F.MOTIVI_BREVI[i.codice] : F.ETICHETTE_STATI[i.stato])).join('; ') : 'nessuno') +
       '</tbody></table><p class="st-nota"><b>Criterio di verifica e scelta del coefficiente di sicurezza.</b> ' + esc(F.criterioFS(sc)) + '</p><p class="st-nota">Il FS minimo non descrive da solo la risposta del sito. ' + esc(q.notaFS) + ' ' + esc(q.notaPL) + '</p>';
@@ -1810,7 +1861,10 @@
       Gr.immagineDa(Gr.cartaSBT, cfgSBT(r, sc), 640, 560) + '"></figure>' + tabellaZoneSBT(r) +
       '<p class="st-nota">Strumento di lettura della prova, non entra nel calcolo. Zone 2–7 delimitate da Ic (Robertson e Wride 1998, Tab. 1, da Robertson 1990); le zone 1, 8 e 9 non sono definite da Ic e non sono rappresentate.</p>';
     h += '<div class="st-h st-pagina">' + (sbt ? '6' : '5') + '. Avvisi, assunzioni e limiti</div><ul class="st-lista">' +
-      q.avvisi.map(a => '<li><b>' + esc(a.codice) + '</b> (' + esc(a.n) + ' punti, z ' + fmt(a.zDa) + '–' + fmt(a.zA) + ' m): ' + LS.grandezzeHtml(esc(a.messaggio)) + '</li>').join('') +
+      avvisi.map(a => '<li>' + pedici(esc(a.testo)) + '</li>').join('') +
+      '<li>Le esclusioni per q<sub>c1Ncs</sub> &gt; 211, (N<sub>1</sub>)<sub>60cs</sub> &gt; 37 e V<sub>s1</sub> &gt; 277 m/s (F(z) = 0, ε<sub>v</sub> = 0; DP convertita: «non valutato») sono scelte di LiquiSite: in Boulanger &amp; Idriss (2014) 211 e 37 limitano solo C<sub>σ</sub>; 277 non compare in Kayen et al. (2013).</li>' +
+      '<li>La soglia di «sabbia pulita» I<sub>c</sub> = 1,775 (FC = 5 %, Boulanger &amp; Idriss 2014, C<sub>FC</sub> = 0) è meno cautelativa di I<sub>c</sub> = 1,64 (Robertson &amp; Wride 1998, Eq. 6–7).</li>' +
+      q.avvisi.map(a => '<li><b>' + esc(a.codice) + '</b> (' + esc(a.n) + ' punti, z ' + fmt(a.zDa) + '–' + fmt(a.zA) + ' m): ' + LS.grandezzeHtml(esc(P.testoAvviso(a))) + '</li>').join('') +
       q.assunzioni.map(a => '<li>Assunzione: ' + LS.grandezzeHtml(esc(a.descrizione)) + (a.n ? ' (' + esc(a.n) + ' punti)' : '') + '</li>').join('') +
       MG.statoMagnitudo(sc, proposta()).avvisi.map(a => '<li><b>Magnitudo.</b> ' + esc(a.testo) + '</li>').join('') +
       (r.avvisiEsclusione || []).map(a => '<li><b>Strati esclusi.</b> ' + esc(a.messaggio) + '</li>').join('') +
@@ -1825,7 +1879,7 @@
   }
 
   /**
-   * Intestazione e piè di pagina ripetuti su ogni pagina (margini di pagina CSS, Chrome ed Edge):
+   * Intestazione e piè di pagina ripetuti su ogni pagina (margini di pagina CSS, browser basati su Chromium):
    * titolo, scenario, versioni, firma degli input e numero di pagina. Dove i margini di pagina non
    * sono supportati restano le stesse informazioni in fondo al documento (.st-piede).
    */

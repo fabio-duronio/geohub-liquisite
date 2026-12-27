@@ -275,6 +275,36 @@ console.log('5. Modifiche non salvate');
   check('dopo il salvataggio: nessuna conferma', await page.evaluate(() => window.__conferme), 2);
 }
 
+console.log('6. v1.3.0: maturità, avvisi e campi di sito');
+{
+  await page.evaluate(() => { window.confirm = () => true; });
+  await apriFile(base()); await chiudi();
+  const testo = (sel) => page.evaluate((s) => { const el = document.querySelector(s); return el && !el.hidden ? el.textContent.replace(/\s+/g, ' ') : ''; }, sel);
+  check('maturità in cima: app e metodo B&I CPT', await testo('#maturita').then(t => [t.includes('strumento di supporto preliminare (vedi maturità per metodo)'), t.includes('verifica esterna parziale (1 caso da fonte secondaria)'), t.includes('confrontato solo su figure digitalizzate')]), [true, true, true]);
+  await page.click('[data-open-section="secScenario"]'); await page.waitForTimeout(100);
+  await page.click('#scSito summary'); await page.selectOption('#scSitoCat', 'C'); await page.fill('#scSitoF0', '2,45'); await page.waitForTimeout(100);
+  check('campi di sito scritti nello scenario', await page.evaluate(() => window.LiquiUI.stato.pr.scenari[0].sito), { F0: 2.45, TCs: null, categoria: 'C', topografica: null });
+  await chiudi();
+  await page.evaluate(() => { const s = window.LiquiUI.stato.pr.scenari[0]; s.amax = 0.35; s.esclusione = { faldaMediaStagionale: 0.2, pcSubOrizzontale: true, fondazioniSuperficiali: true, strati: [] }; s.zFalda = 1.5; window.LiquiUI.renderTutto(); });
+  await page.click('#btnQuickCalcola'); await page.waitForTimeout(400);
+  await page.click('#tab-avvisi'); await page.waitForTimeout(200);
+  const avv = await testo('#pan-avvisi');
+  check('Avvisi: K_alpha', avv.includes('Kα = 1,0: valido per campo libero e p.c. sub-orizzontale'), true);
+  check('Avvisi: falda media più superficiale della falda di verifica', avv.includes('falda media stagionale è più superficiale'), true);
+  check('Avvisi: categoria di sottosuolo (strati liquefacibili, senza «S2»)', [avv.includes('Tab. 3.2.II'), avv.includes('C3.2.2'), avv.includes('S2')], [true, true, false]);
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint'))); await page.waitForTimeout(500);
+  const st = await page.evaluate(() => document.getElementById('stampa').textContent.replace(/\s+/g, ' '));
+  check('stampa: maturità, K_alpha, dati di sito', [st.includes('strumento di supporto preliminare'), st.includes('Kα = 1,0'), st.includes('Categoria di sottosuolo') && st.includes('2,45')], [true, true, true]);
+  check('stampa: soglie come scelte di LiquiSite e confronto Ic', [st.includes('sono scelte di LiquiSite'), st.includes('meno cautelativa di Ic = 1,64')], [true, true]);
+  // CPT meccanica: l'avviso compare anche senza punti sotto 69
+  const m = base(); m.prove[0].tipo = 'CPTM'; m.prove[0].colonne = m.prove[0].colonne.filter(c => c !== 'u2'); m.prove[0].dati = m.prove[0].dati.map(r => r.slice(0, m.prove[0].colonne.length));
+  await apriFile(m); await chiudi();
+  check('CPTM: avviso fisso in cima', await testo('#avvisoCptm').then(t => t.includes('Correzione CPTM non validata indipendentemente, da riscontrare con altro metodo') && t.includes('non cautelativa')), true);
+  check('CPTM: maturità del metodo', await testo('#maturita').then(t => t.includes('non validata indipendentemente — da riscontrare con altro metodo')), true);
+  await apriFile(base()); await chiudi();
+  check('CPTU: nessun avviso CPTM', await testo('#avvisoCptm'), '');
+}
+
 check('nessun errore JavaScript', erroriJS, []);
 check('nessuna richiesta a servizi esterni', esterne, []);
 check('nessuna violazione della Content Security Policy', csp, []);

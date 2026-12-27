@@ -140,7 +140,7 @@ check('progetto salvato', dl !== null, true);
 if (dl) {
   const buf = fs.readFileSync(await dl.path());
   const obj = JSON.parse(buf.toString('utf8'));
-  check('file: formato 4 con prova DPEQ e provenienza', [obj.versioneFormato, obj.prove[0].tipo, obj.prove[0].soilsite.ERorigine], [4, 'DPEQ', 'dichiarato']);
+  check('file: formato 5 con prova DPEQ e provenienza', [obj.versioneFormato, obj.prove[0].tipo, obj.prove[0].soilsite.ERorigine], [5, 'DPEQ', 'dichiarato']);
   await page.click('#btnEsempio'); await page.waitForTimeout(300);
   await page.setInputFiles('#fileApri', { name: 'progetto.json', mimeType: 'application/json', buffer: buf });
   await page.waitForTimeout(500);

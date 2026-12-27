@@ -87,6 +87,8 @@
     if (cptm) riga(['# CPT a punta meccanica', 'qc1Ncs e soglia di Ic corretti con Facciorusso, Madiai, Vannucchi (2017), Bull. Earthquake Eng. 15(9), Eq. 2 e 3 (stima empirica, sigma circa 10 su qc1Ncs); PL non calcolata; criterio 3 non valutato', 'FS −1σ e FS +1σ', F.DICITURA_BANDA_CPTM]);
     // DPEQ (v1.2, scheda S9, S10): riga nuova in coda all'intestazione, schema_version invariato.
     if (prova.tipo === 'DPEQ' && LS) riga(['# Prova DP convertita da SoilSite (bozza); colonna N = N60,E', LS.testoProvenienza(prova.soilsite), LS.DICHIARAZIONE]);
+    // v1.3: solo se compilati; in coda, perché le righe precedenti non si spostano.
+    if (P.testoSito(scenario.sito)) riga(['# Dati di sito dichiarati', P.testoSito(scenario.sito)]);
     riga(['# Dati della prova convertiti nelle unità interne; celle vuote = dato mancante o non calcolato']);
     const chiavi = ['z'].concat(colIn.map(c => 'in:' + c), ['t:sv', 't:u', 't:sve', 'FC', 'origineFC'], M.intermedie, M.finali, scenario.metodo === 'bi2014Cpt' ? ['epsV'] : [], cptm ? M.extraCptm.concat(M.bandaCptm) : []);
     const intest = chiavi.map(k => {

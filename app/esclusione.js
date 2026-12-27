@@ -85,6 +85,32 @@
   /** Grandezza del criterio 3 per metodo: la normalizzazione del metodo scelto. */
   const GRANDEZZA_C3 = { bi2014Cpt: 'qc1N', bi2014Spt: 'N160', cetin2018Spt: 'N160' };
 
+  /**
+   * Criterio 3 (soglie «normalizzate a 100 kPa» nelle NTC 2018): solo per il confronto con le soglie, la
+   * normalizzazione del metodo si riporta a una pressione di riferimento di 100 kPa su tutta la formula, con
+   * lo stesso esponente m del punto. FS, CRR, IL e cedimenti non cambiano.
+   *   (N1)60,100 = (N1)60 · C_N,100 / C_N ;  qc1N,100 = qc1N · (Pa/100) · C_N,100 / C_N ;
+   *   C_N,100 = min((100/σ'v)^m ; C_max).
+   */
+  const PA_C3 = 100;
+  function valoreC3(metodo, r) {
+    const v = r.valori, sve = r.tensioni && r.tensioni.sve;
+    if (!v || !isNum(v.CN) || !isNum(sve) || !(sve > 0)) return null;
+    const lim = (x, a, b) => Math.min(Math.max(x, a), b);
+    if (metodo === 'bi2014Cpt') {
+      if (!isNum(v.qc1N) || !isNum(v.qc1Ncs)) return null;
+      const m = 1.338 - 0.249 * Math.pow(lim(v.qc1Ncs, 21, 254), 0.264);
+      return v.qc1N * (101.325 / PA_C3) * Math.min(Math.pow(PA_C3 / sve, m), 1.7) / v.CN;
+    }
+    if (!isNum(v.N160)) return null;
+    if (metodo === 'bi2014Spt') {
+      if (!isNum(v.N160cs)) return null;
+      const m = 0.784 - 0.0768 * Math.sqrt(lim(v.N160cs, 0, 46));
+      return v.N160 * Math.min(Math.pow(PA_C3 / sve, m), 1.7) / v.CN;
+    }
+    return v.N160 * Math.min(Math.sqrt(PA_C3 / sve), 2.0) / v.CN; // Cetin et al. (2018): m = 0,5 e C_N ≤ 2,0
+  }
+
   const fmtIt = (v, c = 1) => v.toFixed(c).replace('.', ',');
 
   function criterio3Strato(L, prova, scenario, risultato, s, ds) {
@@ -118,7 +144,7 @@
     intervallo(zsS[zsS.length - 1], zA);
     const lacuna = trattiScoperti.length > 0;
     // anche i punti oltre il campo per addensamento hanno la resistenza normalizzata (audit B1)
-    const valori = righe.map(r => ((r.stato === 'calcolato' || r.codice === 'OLTRE_CAMPO_ADDENSAMENTO') && r.valori && isNum(r.valori[chiave])) ? r.valori[chiave] : null);
+    const valori = righe.map(r => ((r.stato === 'calcolato' || r.codice === 'OLTRE_CAMPO_ADDENSAMENTO') && r.valori && isNum(r.valori[chiave])) ? valoreC3(scenario.metodo, r) : null);
     const mancanti = valori.filter(v => v === null).length;
     // punti senza valore perché Ic supera la soglia (metodo non applicabile), distinti dai dati mancanti
     const conIcOltre = righe.filter((r, i) => valori[i] === null && r.codice === 'IC_OLTRE_SOGLIA').length;
@@ -306,5 +332,5 @@
       ? 'Tratti saturi non coperti da prove, non considerati sicuri: ' + v.trattiScoperti.map(t => 'strato ' + fmtIt(Number(t.strato.split('–')[0]), 2) + '–' + fmtIt(Number(t.strato.split('–')[1]), 2) + ' m, tratto ' + fmtIt(t.da, 2) + '–' + fmtIt(t.a, 2) + ' m').join('; ') + '.' : '';
   }
 
-  return { datiEsclusione, datiStrato, aggiornaStrato, valutaEsclusione, leggiCurva, testoCurva, testoTrattiScoperti, esclusioneMotivata, stratiEsclusi, CRITERI_ESCLUSIONE, FUSI, Z_LIMITE, TOLLERANZA_COPERTURA, SABBIA_PULITA_MAX };
+  return { datiEsclusione, datiStrato, aggiornaStrato, valutaEsclusione, leggiCurva, testoCurva, testoTrattiScoperti, esclusioneMotivata, stratiEsclusi, CRITERI_ESCLUSIONE, FUSI, Z_LIMITE, TOLLERANZA_COPERTURA, SABBIA_PULITA_MAX, PA_C3 };
 });

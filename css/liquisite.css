@@ -248,6 +248,8 @@ dialog.dlg::backdrop{background:rgba(11,21,33,.45);}
   table.st-tab.num td{text-align:right;}
   table.st-tab thead th{width:auto; text-align:center;}
   table.st-tab tr{break-inside:avoid;}
+  /* «3. Riepilogo» (tabella seguita da due note e dalla prima tavola): blocco intero insieme al titolo; se supera una pagina il browser lo divide tra le righe. */
+  #stampa table.st-tab:has(+ p.st-nota + p.st-nota + .st-h.st-pagina){break-inside:avoid;}
   .st-grafici{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4mm;}
   .st-grafici figure{margin:0; break-inside:avoid; border:.5pt solid #d4dde7; padding:1mm;}
   .st-grafici img{width:100%; height:auto; max-height:none; object-fit:contain; border:0;}

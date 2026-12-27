@@ -24,8 +24,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="LiquiSite: logo, descrizione e profilo del fattore di sicurezza di un esempio dimostrativo CPTU">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="vendor/ibm-plex/ibm-plex.css?v=1.2.0">
-<link rel="stylesheet" href="css/liquisite.css?v=1.2.0">
+<link rel="stylesheet" href="vendor/ibm-plex/ibm-plex.css?v=1.3.0">
+<link rel="stylesheet" href="css/liquisite.css?v=1.3.0">
 <script src="vendor/chart.js/chart.umd.js?v=4.4.4"></script>
 </head>
 <body>
@@ -58,6 +58,8 @@
     <div class="btn-row"><button class="btn" id="btnImpostazioni">Progetto</button><button class="btn" data-open-section="secProva">Prove</button><button class="btn" data-open-section="secScenario">Scenario</button><button class="btn" data-open-section="secStrati">Stratigrafia</button><button class="btn btn-primary" id="btnQuickCalcola">Calcola scenario</button></div>
   </div>
   <div id="bozzaBanner" class="bozza-banner no-print" role="status" hidden></div>
+  <div class="alert alert-warn no-print" id="avvisoCptm" role="status" hidden></div>
+  <div class="hint no-print" id="maturita" hidden></div>
   <div class="alert alert-info no-print" id="avvisoProvaSalvata" role="status" hidden>
     <span id="testoProvaSalvata"></span>
     <button class="btn btn-sm" type="button" id="btnVaiScenario">Vai allo scenario</button>
@@ -129,7 +131,7 @@
           <div class="field">
             <label for="scFalda">Profondità della falda di verifica [m dal p.c.]</label>
             <input type="text" inputmode="decimal" id="scFalda" step="0.1" min="0">
-            <div class="hint">Falda di calcolo scelta dal geologo (es. massima escursione attesa).</div>
+            <div class="hint">Falda di calcolo scelta dal geologo (es. massima escursione attesa). Non è la falda media stagionale del criterio 2, che si indica nella Verifica preliminare.</div>
           </div>
           <div class="group-label">Strati</div>
           <p class="hint">Puoi scrivere 18,5 oppure 18.5. Non usare separatori delle migliaia. Su schermi stretti scorri la tabella orizzontalmente.</p><div class="edit-scroll"><table class="edit-table" id="tabStrati">
@@ -217,7 +219,7 @@
       <div id="guidaImporta" class="import-guide" aria-live="polite"></div>
       <div class="btn-row" style="margin:12px 0"><button type="button" class="btn btn-sm" id="imModello">Scarica modello CSV vuoto</button><button type="button" class="btn btn-sm" id="imIntestazioni">Inserisci solo le intestazioni</button></div>
       <label for="imTesto">1. Incolla qui le misure della prova: una riga per profondità</label>
-      <p class="hint">Da Excel: seleziona intestazioni e dati, copia e incolla. Non serve scrivere i punti e virgola: le colonne copiate sono separate da tabulazioni. Puoi anche scegliere un file CSV qui sopra. Le intestazioni possono indicare l'unità dopo un trattino basso (per esempio z_m, qc_kPa, fs_kPa): l'unità viene letta e proposta nel passaggio 2.</p>
+      <p class="hint">Da un foglio di calcolo: seleziona intestazioni e dati, copia e incolla. Non serve scrivere i punti e virgola: le colonne copiate sono separate da tabulazioni. Puoi anche scegliere un file CSV qui sopra. Le intestazioni possono indicare l'unità dopo un trattino basso (per esempio z_m, qc_kPa, fs_kPa): l'unità viene letta e proposta nel passaggio 2.</p>
       <textarea id="imTesto" rows="8" spellcheck="false"></textarea>
     </div>
     </section>
@@ -251,25 +253,25 @@
   </div>
 </dialog>
 
-<script src="motore/liquisite.js?v=1.2.0"></script>
-<script src="motore/indici.js?v=1.2.0"></script>
-<script src="motore/cedimenti.js?v=1.2.0"></script>
-<script src="app/progetto.js?v=1.2.0"></script>
-<script src="dati/fusi-ntc2018.js?v=1.2.0"></script>
-<script src="app/esclusione.js?v=1.2.0"></script>
-<script src="app/profilo.js?v=1.2.0"></script>
-<script src="app/importa.js?v=1.2.0"></script>
-<script src="app/importa-soilsite.js?v=1.2.0"></script>
-<script src="app/esporta.js?v=1.2.0"></script>
-<script src="app/esempio.js?v=1.2.0"></script>
-<script src="moduli/zs9.js?v=1.2.0"></script>
-<script src="dati/zs9-data.js?v=1.2.0"></script>
-<script src="app/magnitudo.js?v=1.2.0"></script>
-<script src="app/grafici.js?v=1.2.0"></script>
-<script src="app/ui.js?v=1.2.0"></script>
-<script src="app/workspace.js?v=1.2.0"></script>
-<script src="app/guida-importa.js?v=1.2.0"></script>
-<script src="app/import-workspace.js?v=1.2.0"></script>
-<script type="module" src="app/soilsite-ponte.js?v=1.2.0"></script>
+<script src="motore/liquisite.js?v=1.3.0"></script>
+<script src="motore/indici.js?v=1.3.0"></script>
+<script src="motore/cedimenti.js?v=1.3.0"></script>
+<script src="app/progetto.js?v=1.3.0"></script>
+<script src="dati/fusi-ntc2018.js?v=1.3.0"></script>
+<script src="app/esclusione.js?v=1.3.0"></script>
+<script src="app/profilo.js?v=1.3.0"></script>
+<script src="app/importa.js?v=1.3.0"></script>
+<script src="app/importa-soilsite.js?v=1.3.0"></script>
+<script src="app/esporta.js?v=1.3.0"></script>
+<script src="app/esempio.js?v=1.3.0"></script>
+<script src="moduli/zs9.js?v=1.3.0"></script>
+<script src="dati/zs9-data.js?v=1.3.0"></script>
+<script src="app/magnitudo.js?v=1.3.0"></script>
+<script src="app/grafici.js?v=1.3.0"></script>
+<script src="app/ui.js?v=1.3.0"></script>
+<script src="app/workspace.js?v=1.3.0"></script>
+<script src="app/guida-importa.js?v=1.3.0"></script>
+<script src="app/import-workspace.js?v=1.3.0"></script>
+<script type="module" src="app/soilsite-ponte.js?v=1.3.0"></script>
 </body>
 </html>

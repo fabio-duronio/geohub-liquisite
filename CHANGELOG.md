@@ -2,6 +2,20 @@
 
 La versione dell'app e quella del motore di calcolo sono distinte: l'app è indicata in alto e nel piè di pagina della stampa insieme al motore.
 
+## App 1.3.0 — 2026-12-25
+
+Maturità dichiarata per metodo, avvisi sulle ipotesi e criterio 3 a 100 kPa (specifica approvata da Fabio il 25/12/2026). Motore invariato: FS, CRR, IL e cedimenti non cambiano.
+
+- **Maturità per metodo** in cima alla pagina e in stampa; avviso fisso per la correzione CPTM, che nel README non è più indicata come metodo principale.
+- **Criterio 3**: confronto con le soglie dopo rinormalizzazione a 100 kPa, solo per questo criterio. L'esito può cambiare per valori molto vicini a (N₁)₆₀ = 30 o q_c1N = 180.
+- **Avvisi**: K_α = 1,0; coerenza di a_max/g con (a_g/g)·S_S·S_T; falda media stagionale più superficiale della falda di verifica; categoria di sottosuolo con strati liquefacibili.
+- **Dati di sito facoltativi** (F₀, T*_C, categorie): formato del progetto 5 (letti 1–5). Senza compilarli la firma del rapporto non cambia; riga CSV nuova in coda all'intestazione.
+- **Avvisi CPTM** a video e in stampa: I_c a 3 decimali e q_c1Ncs a 1 decimale (solo il testo mostrato; il calcolo e il CSV non cambiano).
+- **Testi**: soglie di esclusione dei punti dichiarate come scelte di LiquiSite; I_c = 1,775 dichiarata meno cautelativa di 1,64; etichetta a_max/g; rimossi i nomi commerciali nei testi toccati.
+
+### Dopo la 1.2.0, già in main (e1dc91e)
+- Correzione di stile della casella di spunta nella tabella della stratigrafia.
+
 ## App 1.2.0 — 2026-12-15
 
 Ingresso di N60,E da SoilSite (scheda LiquiSite 1.2, approvata da Fabio il 15/12/2026; correzioni dell'audit indipendente decise da Fabio lo stesso giorno). Motore di innesco 0.5.0 → 0.6.0 (ingresso N60 diretto in Boulanger & Idriss 2014 SPT): le formule non cambiano. La firma degli input comprende la versione del motore: i risultati calcolati con la 1.1.x risultano «non aggiornati» e vanno ricalcolati. Moduli IL (0.3.1), cedimenti (0.3.0) e ZS9 (1.2.1) invariati. Formato del progetto 3 → 4; `schema_version` del CSV invariato (2). Controlli al rilascio: 2087 (1762 JavaScript + 325 nel browser), tutti superati.

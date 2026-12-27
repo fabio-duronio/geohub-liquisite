@@ -8,6 +8,8 @@
 
 Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle prove in sito (CPT/CPTU, CPT a punta meccanica, SPT, misure di V_s) esegue la verifica preliminare di esclusione e la verifica a liquefazione con i metodi semplificati, secondo il **D.M. 17/01/2018 (NTC 2018)** e la **Circolare n. 7/2019**. Non richiede installazione né registrazione: i calcoli avvengono nel browser, i dati delle prove non vengono inviati a server e l'app non contatta servizi esterni: la libreria dei grafici (Chart.js) e i caratteri sono inclusi.
 
+LiquiSite è uno strumento di supporto preliminare: la maturità delle verifiche esterne è diversa per ciascun metodo (tabella sotto). L'indice IL e il cedimento sono confrontati solo su figure digitalizzate.
+
 ## Cosa fa
 
 - **Verifica preliminare (§7.11.3.4.2)**: i quattro criteri di esclusione.
@@ -17,12 +19,12 @@ Applicazione web per geologi e ingegneri della famiglia GeoHub. A partire dalle 
 
   | Prova | Metodo | Ruolo |
   |---|---|---|
-  | CPT/CPTU | Boulanger & Idriss (2014) | principale |
-  | CPT a punta meccanica | Boulanger & Idriss (2014) con la correzione di Facciorusso et al. (2017) | principale, con banda ±1σ sul FS |
-  | SPT | Boulanger & Idriss (2014) | principale o controllo |
-  | SPT | Cetin et al. (2018) | principale o controllo |
+  | CPT/CPTU | Boulanger & Idriss (2014) | principale; verifica esterna parziale (1 caso da fonte secondaria) |
+  | CPT a punta meccanica | Boulanger & Idriss (2014) con la correzione di Facciorusso et al. (2017) | con banda ±1σ sul FS; non validata indipendentemente, da riscontrare con altro metodo |
+  | SPT | Boulanger & Idriss (2014) | principale o controllo; controllato su valori e figure degli autori, nessun caso esterno completo |
+  | SPT | Cetin et al. (2018) | solo confronto; verificato sull'esempio degli autori, nessuna validazione indipendente |
   | DP da SoilSite (N60,E) | Boulanger & Idriss (2014) con N60 = N60,E | solo stima di confronto, in bozza |
-  | V_s | Kayen et al. (2013) | solo confronto |
+  | V_s | Kayen et al. (2013) | solo confronto; verificato solo su figure |
 
   Sono riportate anche le grandezze intermedie (CSR, CRR, r_d, K_σ, MSF, resistenze normalizzate) e, dove il metodo la prevede, la probabilità di liquefazione P_L (non calcolata per la CPT a punta meccanica).
 - **FS di riferimento** scelto dal progettista: predefinito 1,25 (EN 1998-5, §4.1.4), mostrato nei grafici e nel riepilogo. Le NTC non fissano un valore minimo.
@@ -50,7 +52,7 @@ I tratti non indagati o non calcolati non sono mai considerati sicuri.
 2. In **Progetto** inserisci le coordinate del sito (gradi decimali, WGS84) per la proposta di M_w; in **Prove** inserisci o incolla i dati della prova; in **Scenario** scegli il metodo, conferma o modifica la M_w e inserisci l'accelerazione a_max al sito.
 3. In **Stratigrafia** indica la falda e gli strati (pesi di volume, contenuto di fini se disponibile).
 4. Premi **Calcola** e consulta la verifica preliminare, i profili, le tabelle e gli avvisi.
-5. Per allegare i risultati alla relazione usa **Stampa / PDF** (consigliati Chrome o Edge). Salva il progetto in JSON per riprenderlo.
+5. Per allegare i risultati alla relazione usa **Stampa / PDF** (consigliati i browser basati su Chromium). Salva il progetto in JSON per riprenderlo.
 
 ## Perimetro d'uso
 

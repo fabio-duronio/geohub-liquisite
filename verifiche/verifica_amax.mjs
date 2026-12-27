@@ -138,5 +138,30 @@ for (const f of ['../docs/sviluppo.md', '../app/esporta.js']) {
 }
 check('docs/sviluppo.md: il formato descrive amaxMeta', () => fs.readFileSync(new URL('../docs/sviluppo.md', import.meta.url), 'utf8').includes('amaxMeta'), true);
 
+console.log('10. Controllo di coerenza di a_max (origine «base», avviso non bloccante)');
+{
+  const ca = (amax, meta) => { const s = con(meta === undefined ? completoBase : meta); s.amax = amax; return P.controlloAmax(s); };
+  const m = { ...completoBase, ag: 0.2, SS: 1.4, ST: 1 };
+  check('entro la tolleranza (0,285 contro 0,280)', () => ca(0.285, m).avviso, false);
+  check('oltre la tolleranza (0,286)', () => ca(0.286, m).avviso, true);
+  check('atteso e tolleranza', () => [ca(0.3, m).atteso.toFixed(4), ca(0.3, m).tolleranza.toFixed(4)], ['0.2800', '0.0056']);
+  const basso = { ...m, ag: 0.05, SS: 1, ST: 1 };
+  check('tolleranza minima 0,002', () => [ca(0.052, basso).avviso, ca(0.0521, basso).avviso], [false, true]);
+  const soglia = { ...m, ag: 0.099, SS: 1, ST: 1 };
+  check('a cavallo di 0,1 g entro tolleranza: avviso', () => [ca(0.100, soglia).aCavallo, ca(0.100, soglia).avviso], [true, true]);
+  check('stesso lato di 0,1 g: nessun avviso', () => ca(0.0995, soglia).avviso, false);
+  check('campo mancante (SS): non applicabile', () => ca(0.5, { ...m, SS: null }), null);
+  check('a_max mancante: non applicabile', () => ca(null, m), null);
+  for (const o of ['utente', 'rsl', 'altro', null]) check('origine ' + o + ': nessun controllo', () => ca(0.5, { ...m, origine: o }), null);
+  check('l\'avviso non blocca: CSV prodotto', () => { const s = con(m); s.amax = 0.5; return X.csvRisultati(pr, prova, s, F.calcolaScenario(prova, s, L)).includes('z [m];'); }, true);
+}
+
+console.log('11. Avviso sulla categoria di sottosuolo');
+{
+  const codici = (amax) => { const s = con(completoBase); s.amax = amax; return P.avvisiDichiarati(prova, s, F.calcolaScenario(prova, s, L)).map(a => a.codice); };
+  check('con punti liquefacibili: avviso categoria e K_alpha', () => [codici(0.5).includes('CATEGORIA'), codici(0.5).includes('KALFA')], [true, true]);
+  check('senza punti sotto il FS di riferimento: nessun avviso categoria', () => codici(0.001).includes('CATEGORIA'), false);
+}
+
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');
 process.exit(ko ? 1 : 0);

@@ -13,7 +13,7 @@ const fusi = JSON.parse(readFileSync(new URL('../dati/fusi-ntc2018.json', import
 const verbose = process.argv.includes('--verbose');
 let ok = 0, ko = 0;
 function check(nome, valore, atteso) {
-  const passa = valore === atteso;
+  const passa = JSON.stringify(valore) === JSON.stringify(atteso);
   passa ? ok++ : ko++;
   if (verbose || !passa) console.log((passa ? '  ok   ' : '  ERRORE ') + nome + ': ' + valore + (passa ? '' : ' (atteso ' + atteso + ')'));
 }
@@ -77,6 +77,37 @@ check('stessa curva: Uc > 3,5, si usa il fuso (b)', L.coeffUniformita(attraversa
 const parziale = [[0.0005, 30], [0.001, 60], [0.002, 100]];
 const r = L.criterio4(parziale, fusi);
 check('Uc non determinabile: due confronti', Object.keys(r.confronti).length, 2);
+
+console.log('Criterio 3: rinormalizzazione a 100 kPa (solo criterio 3)');
+const EX = require('../app/esclusione.js');
+// Un punto sintetizzato a mano per strato 1-2 m sotto falda; CN calcolato come nel motore.
+const c3 = ({ metodo, tipo, z = 1.5, sve, valori, falda = 0, FC = null, CFC = 0 }) => {
+  const scenario = { metodo, zFalda: falda, amax: 0.2, strati: [{ id: 's', da: 1, a: 2 }], opzioni: { CFC }, esclusione: { strati: [{ stratoId: 's', da: 1, a: 2, sabbiaPulita: true }] } };
+  const zz = tipo === 'SPT' ? [1.5] : [1, 1.2, 1.4, 1.6, 1.8, 2];
+  const righe = zz.map(q => ({ z: q, stato: 'calcolato', valori, tensioni: { sve }, FC }));
+  return EX.valutaEsclusione(L, { tipo }, scenario, { stato: 'calcolato', righe }).strati[0].c3;
+};
+const mSpt = (n) => 0.784 - 0.0768 * Math.sqrt(Math.min(n, 46));
+const spt = (n160, sve = 50) => { const m = mSpt(35), CN = Math.min(Math.pow(101.325 / sve, m), 1.7); return c3({ metodo: 'bi2014Spt', tipo: 'SPT', sve, valori: { N160: n160, N160cs: 35, CN, N60: n160 / CN } }); };
+check('SPT (N1)60 30,10 a 101,325 kPa: sotto 30 a 100 kPa', spt(30.1).soddisfatto, false);
+check('SPT (N1)60 30,20: resta oltre 30', spt(30.2).soddisfatto, true);
+check('SPT: valore rinormalizzato', Math.abs(spt(30.2).minimo - 30.2 * Math.pow(100 / 101.325, mSpt(35))) < 1e-9, true);
+const mCpt = (q) => 1.338 - 0.249 * Math.pow(Math.min(Math.max(q, 21), 254), 0.264);
+const cpt = (qc1N, sve = 50) => { const CN = Math.min(Math.pow(101.325 / sve, mCpt(200)), 1.7); return c3({ metodo: 'bi2014Cpt', tipo: 'CPTU', sve, valori: { qc1N, qc1Ncs: 200, CN, qcN: qc1N / CN } }); };
+check('CPT qc1N 179 a 101,325 kPa: oltre 180 a 100 kPa', cpt(179).soddisfatto, true);
+check('CPT qc1N 178: resta sotto 180', cpt(178).soddisfatto, false);
+check('CPT: valore rinormalizzato su tutta la formula', Math.abs(cpt(179).minimo - 179 * 1.01325 * Math.pow(100 / 101.325, mCpt(200))) < 1e-9, true);
+check('SPT con C_N al limite 1,7: invariato', Math.abs(spt(35, 10).minimo - 35) < 1e-9, true);
+check('CPT con C_N al limite 1,7: qc1N · 1,01325', Math.abs(cpt(190, 10).minimo - 190 * 1.01325) < 1e-9, true);
+const cet = (sve) => { const CN = Math.min(Math.sqrt(101.3 / sve), 2); return c3({ metodo: 'cetin2018Spt', tipo: 'SPT', sve, valori: { N160: 31, CN } }).minimo; };
+check('Cetin: m = 0,5 e P = 100 kPa', Math.abs(cet(50) - 31 * Math.sqrt(100 / 50) / Math.sqrt(101.3 / 50)) < 1e-9, true);
+check('Cetin: C_N al limite 2,0 invariato', Math.abs(cet(10) - 31) < 1e-9, true);
+check('falda media 15,00 m non soddisfa', L.criterio2(15.00, true, true).soddisfatto, false);
+check('falda media 15,01 m soddisfa', L.criterio2(15.01, true, true).soddisfatto, true);
+for (const CFC of [-0.29, 0.29]) {
+  const r = c3({ metodo: 'bi2014Cpt', tipo: 'CPTU', sve: 50, CFC, valori: { qc1N: 200, qc1Ncs: 210, CN: 1.3, Ic: 1.78 } });
+  check('C_FC ' + CFC + ': Ic 1,78 contraddice comunque la sabbia pulita (soglia 1,775)', [r.soddisfatto, !!r.contraddizione], [false, true]);
+}
 
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');
 process.exit(ko ? 1 : 0);

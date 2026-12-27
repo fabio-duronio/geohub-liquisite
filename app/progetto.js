@@ -7,7 +7,7 @@
  *
  * Progetto (serializzabile):
  * {
- *   formato: 'geohub-liquisite-progetto', versioneFormato: 4,
+ *   formato: 'geohub-liquisite-progetto', versioneFormato: 5,
  *   progetto: { titolo, sito, lat, lon, noteZS9, autore, note },   // lat, lon: gradi decimali WGS84 o null
  *   prove: [Prova], scenari: [Scenario], provaAttiva, scenarioAttivo,
  *   risultati: { [scenarioId]: Risultato }        // solo in memoria: non salvato né ricaricato
@@ -29,13 +29,24 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /**
+   * Testo di un avviso per video e stampa: nei soli avvisi CPTM Ic è arrotondato a 3 decimali e
+   * qc1Ncs a 1 decimale. Il messaggio del motore non viene modificato.
+   */
+  function testoAvviso(a) {
+    if (!/^CPTM_/.test(a.codice)) return a.messaggio;
+    const cifre = a.codice === 'CPTM_IC_INCERTO' ? 3 : 1;
+    return a.messaggio.replace(new RegExp('\\d+,\\d{' + (cifre + 1) + ',}', 'g'), (n) => Number(n.replace(',', '.')).toFixed(cifre).replace('.', ','));
+  }
+
   const FORMATO = 'geohub-liquisite-progetto';
   // Formato 2 (v1.0.2): il writer scriveva 2. I file di formato 1 (1.0.0–1.0.1) si leggono come sono, senza campi nuovi.
   // Formato 3 (v1.1, specifica P5): tipo di prova CPTM; il writer scrive sempre 3, così una versione
   // precedente che apre un file nuovo risponde «aggiorna l'app» invece di «tipo non riconosciuto».
   // Formato 4 (v1.2, scheda S5): tipo di prova DPEQ con la provenienza «soilsite».
-  const VERSIONE_FORMATO = 4;
-  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2, 3, 4]);
+  // Formato 5 (v1.3): dati di sito facoltativi dello scenario («sito»: F0, T*C, categorie); la chiave si scrive solo se compilata.
+  const VERSIONE_FORMATO = 5;
+  const VERSIONI_FORMATO_LETTE = Object.freeze([1, 2, 3, 4, 5]);
 
   const TIPI_PROVA = Object.freeze({
     CPTE: { etichetta: 'CPT a punta elettrica (senza u)', colonne: ['z', 'qc', 'fs'], facoltative: ['FC'] },
@@ -87,7 +98,7 @@
   const FS_RIFERIMENTO = 1.25;
 
   /** Versione dell'applicazione (distinta da quella del motore di calcolo). */
-  const VERSIONE_APP = '1.2.0';
+  const VERSIONE_APP = '1.3.0';
 
   let contatore = 0;
   function nuovoId(prefisso) {
@@ -240,6 +251,88 @@
     return { dichiarata, effettiva, documentata, mancanti, testo: parti.join('; ') };
   }
 
+  // ---------------------------------------------------------------------------
+  // Dati di sito dichiarati, maturità dei metodi e avvisi (v1.3.0)
+  // ---------------------------------------------------------------------------
+  const CATEGORIE_SOTTOSUOLO = Object.freeze(['A', 'B', 'C', 'D', 'E']);
+  const CATEGORIE_TOPOGRAFICHE = Object.freeze(['T1', 'T2', 'T3', 'T4']);
+  const NUMERI_SITO = ['F0', 'TCs'];
+
+  /** L'ordine delle chiavi è l'ordine canonico per la firma del rapporto. */
+  function sitoVuoto() { return { F0: null, TCs: null, categoria: null, topografica: null }; }
+
+  /** Dati di sito in forma canonica, o null se non è stato compilato nulla. */
+  function sitoCanonico(sito) {
+    if (!sito) return null;
+    const out = sitoVuoto();
+    for (const k of Object.keys(out)) out[k] = sito[k] === undefined ? null : sito[k];
+    return Object.values(out).some(v => v !== null) ? out : null;
+  }
+
+  function testoSito(sito) {
+    const s = sitoCanonico(sito);
+    if (!s) return '';
+    const n = (v) => String(v).replace('.', ',');
+    return [isNum(s.F0) ? 'F0 ' + n(s.F0) : '', isNum(s.TCs) ? 'T*C ' + n(s.TCs) + ' s' : '',
+      s.categoria ? 'Categoria di sottosuolo ' + s.categoria : '', s.topografica ? 'Categoria topografica ' + s.topografica : ''].filter(Boolean).join('; ');
+  }
+
+  /**
+   * Coerenza tra a_max e la provenienza «pericolosità di base»: P = (a_g/g)·SS·ST. Avviso non bloccante se
+   * |a_max − P| > max(0,002; 0,02·P), o se i due valori stanno ai lati opposti di 0,1 g (criterio 1).
+   * Null se l'origine è un'altra o manca un dato.
+   */
+  function controlloAmax(scenario) {
+    const m = scenario && scenario.amaxMeta;
+    if (!m || m.origine !== 'base' || !isNum(scenario.amax) || ![m.ag, m.SS, m.ST].every(v => isNum(v) && v > 0)) return null;
+    const atteso = m.ag * m.SS * m.ST, tolleranza = Math.max(0.002, 0.02 * atteso);
+    const aCavallo = (scenario.amax < 0.1 - 1e-12) !== (atteso < 0.1 - 1e-12);
+    const oltre = Math.abs(scenario.amax - atteso) > tolleranza + 1e-12;
+    const n = (v) => v.toFixed(3).replace('.', ',');
+    const testo = 'a_max dichiarata (' + n(scenario.amax) + ' g) diversa da (a_g/g)·S_S·S_T = ' + n(atteso) + ' g' +
+      (aCavallo ? ', ai lati opposti della soglia di 0,1 g del criterio 1' : ' oltre la tolleranza di ' + n(tolleranza) + ' g') + ': controllare il valore e la provenienza.';
+    return { atteso, tolleranza, aCavallo, avviso: oltre || aCavallo, testo };
+  }
+
+  const MATURITA_APP = 'strumento di supporto preliminare (vedi maturità per metodo)';
+  const MATURITA_IL = 'confrontato solo su figure digitalizzate';
+
+  /** Maturità delle verifiche esterne del metodo in uso (diversa dalle verifiche interne del codice). */
+  function maturitaMetodo(tipo, metodo) {
+    if (tipo === 'CPTM') return 'CPT a punta meccanica: non validata indipendentemente — da riscontrare con altro metodo';
+    if (tipo === 'DPEQ') return 'DP convertita da SoilSite: bozza';
+    if (metodo === 'bi2014Cpt') return 'Boulanger & Idriss (2014) CPT: verifica esterna parziale (1 caso da fonte secondaria)';
+    // l'unico caso esterno completo è da CPTU: per la SPT non si dichiara
+    if (metodo === 'bi2014Spt') return 'Boulanger & Idriss (2014) SPT: controllato su valori e figure degli autori; nessun caso esterno completo';
+    if (metodo === 'cetin2018Spt') return 'Cetin et al. (2018): solo confronto; verificato sull\'esempio degli autori, nessuna validazione indipendente';
+    if (metodo === 'kayen2013Vs') return 'Kayen et al. (2013): solo confronto; verificato solo su figure';
+    return '';
+  }
+
+  const AVVISO_CPTM = 'Correzione CPTM non validata indipendentemente, da riscontrare con altro metodo. Sotto q_c1Ncs misurato ≈ 69 (ricavato dall\'Eq. 2) aumenta la resistenza: non cautelativa.';
+  const AVVISO_KALFA = 'K_α = 1,0: valido per campo libero e p.c. sub-orizzontale; non per pendii, rilevati o terreni con tensioni tangenziali statiche significative.';
+  const AVVISO_FALDA = 'La falda media stagionale è più superficiale della falda di verifica: controllare la profondità della falda di verifica.';
+  const AVVISO_CATEGORIA = 'Strati liquefacibili: confermare che il sottosuolo sia riconducibile alle categorie di Tab. 3.2.II; in caso contrario il §3.2.2 richiede analisi specifiche di risposta locale (v. anche Circolare C3.2.2).';
+
+  /**
+   * Avvisi su ipotesi e dati dichiarati, non bloccanti: [{ codice, testo }]. «Strati liquefacibili» = almeno un
+   * punto calcolato con FS minore del FS di riferimento (scelta di LiquiSite, più prudente di FS < 1).
+   */
+  function avvisiDichiarati(prova, scenario, risultato) {
+    const out = [];
+    if (!scenario) return out;
+    if (prova && prova.tipo === 'CPTM') out.push({ codice: 'CPTM_NON_VALIDATA', testo: AVVISO_CPTM });
+    out.push({ codice: 'KALFA', testo: AVVISO_KALFA });
+    const a = controlloAmax(scenario);
+    if (a && a.avviso) out.push({ codice: 'AMAX_COERENZA', testo: a.testo });
+    const media = scenario.esclusione && scenario.esclusione.faldaMediaStagionale;
+    if (isNum(media) && isNum(scenario.zFalda) && media < scenario.zFalda - 1e-9) out.push({ codice: 'FALDA_MEDIA', testo: AVVISO_FALDA });
+    const fsr = scenario.opzioni && isNum(scenario.opzioni.FSrif) ? scenario.opzioni.FSrif : FS_RIFERIMENTO;
+    if (risultato && risultato.stato === 'calcolato' && (risultato.righe || []).some(r => r.stato === 'calcolato' && r.valori && isNum(r.valori.FS) && r.valori.FS < fsr))
+      out.push({ codice: 'CATEGORIA', testo: AVVISO_CATEGORIA });
+    return out;
+  }
+
   /** Copia profonda di dati serializzabili. */
   const copia = (x) => JSON.parse(JSON.stringify(x));
 
@@ -385,8 +478,8 @@
    */
   function firmaRapporto(prova, scenario, versioni) {
     const v = versioni || {};
-    const amaxMeta = amaxMetaCanonici(scenario.amaxMeta);
-    return sha256(JSON.stringify({ ...(amaxMeta ? { amaxMeta } : {}), c: firmaInput(prova, scenario, v.motore), fsRif: scenario.opzioni ? scenario.opzioni.FSrif : null,
+    const amaxMeta = amaxMetaCanonici(scenario.amaxMeta), sito = sitoCanonico(scenario.sito);
+    return sha256(JSON.stringify({ ...(amaxMeta ? { amaxMeta } : {}), ...(sito ? { sito } : {}), c: firmaInput(prova, scenario, v.motore), fsRif: scenario.opzioni ? scenario.opzioni.FSrif : null,
       esclusione: scenario.esclusione || null, v: { motore: v.motore || null, indici: v.indici || null, cedimenti: v.cedimenti || null, zs9: v.zs9 || null } }));
   }
 
@@ -640,9 +733,25 @@
           }
         }
       }
+      // Dati di sito (formato 5): facoltativi; la chiave si scrive solo se compilata.
+      let sito = null;
+      if (s.sito !== undefined && s.sito !== null) {
+        const x = s.sito, cx = c + '.sito';
+        if (!isOggetto(x)) err(cx, 'deve essere un oggetto');
+        else {
+          const v = sitoVuoto();
+          for (const k of NUMERI_SITO) v[k] = numONull(x[k], cx + '.' + k);
+          for (const [k, ammessi] of [['categoria', CATEGORIE_SOTTOSUOLO], ['topografica', CATEGORIE_TOPOGRAFICHE]]) {
+            if (x[k] === undefined || x[k] === null) continue;
+            if (!ammessi.includes(x[k])) err(cx + '.' + k, 'valore non ammesso: ' + descrivi(x[k]) + ' (ammessi ' + ammessi.join(', ') + ')');
+            else v[k] = x[k];
+          }
+          sito = sitoCanonico(v);
+        }
+      }
       out.scenari.push(allineaStrati({ id: sid, nome, colore, provaId: s.provaId, metodo: s.metodo,
         Mw: numONull(s.Mw, c + '.Mw'), amax: numONull(s.amax, c + '.amax'), zFalda: numONull(s.zFalda, c + '.zFalda'),
-        strati, opzioni, note: testo(s.note, c + '.note', false), esclusione, magnitudo, ...(amaxMeta ? { amaxMeta } : {}) }));
+        strati, opzioni, note: testo(s.note, c + '.note', false), esclusione, magnitudo, ...(amaxMeta ? { amaxMeta } : {}), ...(sito ? { sito } : {}) }));
     });
 
     if (errori.length) return { ok: false, errori, avvisi };
@@ -716,9 +825,10 @@
   }
 
   return {
+    testoAvviso,
     VERSIONE_APP, FORMATO, VERSIONE_FORMATO, VERSIONI_FORMATO_LETTE, PROVENIENZA_SOILSITE, FS_RIFERIMENTO, TIPI_PROVA, METODI_PER_TIPO, NOMI_METODI, UNITA, ETICHETTE_COLONNE, etichettaColonna, COLORI_SCENARI,
     nuovoId, nuovaProva, nuovoScenario, allineaStrati, esclusioneVuota, magnitudoVuota, ORIGINI_MW, nuovoProgetto, duplicaScenario, copiaDatiSito, copia,
     ORIGINI_AMAX, STATI_LIMITE_AMAX, MAX_TESTO_AMAX, NOMI_ORIGINI_AMAX, NOMI_CAMPI_AMAX, amaxMetaVuoti, provenienzaAmax,
-    datiInterni, firmaInput, firmaRapporto, firmaBreve, sha256, validaProgetto, apriProgetto, salvaProgetto, parametriPredefiniti, unitaPredefinite
+    datiInterni, sitoVuoto, sitoCanonico, testoSito, controlloAmax, avvisiDichiarati, maturitaMetodo, MATURITA_APP, MATURITA_IL, CATEGORIE_SOTTOSUOLO, CATEGORIE_TOPOGRAFICHE, firmaInput, firmaRapporto, firmaBreve, sha256, validaProgetto, apriProgetto, salvaProgetto, parametriPredefiniti, unitaPredefinite
   };
 });

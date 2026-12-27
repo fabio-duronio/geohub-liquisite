@@ -183,5 +183,28 @@ console.log('Livello applicativo: progetto, calcolo di profilo, CSV, verifica pr
   check('progetto con prova CPTM valido', val.ok === true, JSON.stringify(val.errori || []).slice(0, 200));
 }
 
+// ---------------------------------------------------------------------------
+console.log('Testo mostrato degli avvisi CPTM: decimali arrotondati (v1.3.0)');
+{
+  const trovati = {};
+  for (let qc = 0.5; qc <= 12; qc += 0.25) for (let fs = 5; fs <= 250; fs += 5) {
+    const r = L.bi2014Cpt(punto(8, qc, fs), sisma, { tipo: 'CPTM' });
+    for (const a of r.avvisi || []) if (a.codice.startsWith('CPTM_') && !trovati[a.codice]) trovati[a.codice] = a;
+  }
+  const attesi = ['CPTM_CORREZIONE', 'CPTM_FUORI_TARATURA', 'CPTM_IC_INCERTO', 'CPTM_NON_CAUTELATIVA'];
+  check('generati tutti gli avvisi CPTM del motore', attesi.every(c => trovati[c]), Object.keys(trovati).sort().join(','));
+  const testi = Object.values(trovati).map(a => P.testoAvviso(a));
+  check('nessuna sequenza oltre 3 decimali', testi.every(t => !/\d,\d{4,}/.test(t)), testi.join(' | '));
+  const ic = P.testoAvviso({ codice: 'CPTM_IC_INCERTO', messaggio: 'Ic corretto = 2,5513010343151907 è entro ±0,3054 dalla soglia 2,6' });
+  check('Ic a 3 decimali, soglia invariata', ic === 'Ic corretto = 2,551 è entro ±0,305 dalla soglia 2,6', ic);
+  const q = P.testoAvviso({ codice: 'CPTM_CORREZIONE', messaggio: 'Facciorusso et al. (2017), Eq. 2: 77,55876967104344 → 72,82633952251807 (σ ≈ 10).' });
+  check('qc1Ncs a 1 decimale', q === 'Facciorusso et al. (2017), Eq. 2: 77,6 → 72,8 (σ ≈ 10).', q);
+  const n = P.testoAvviso({ codice: 'CPTM_NON_CAUTELATIVA', messaggio: 'qc1Ncs misurato < 68,93 (§7.11.3.4.2)' });
+  check('soglia 68,93 a 1 decimale, numeri di paragrafo intatti', n === 'qc1Ncs misurato < 68,9 (§7.11.3.4.2)', n);
+  const altro = P.testoAvviso({ codice: 'FC_LIMITATO', messaggio: 'FC = 36,123456 %' });
+  check('gli avvisi non CPTM restano invariati', altro === 'FC = 36,123456 %', altro);
+  check('il messaggio del motore non viene modificato', /,\d{4,}/.test(trovati.CPTM_CORREZIONE.messaggio));
+}
+
 console.log('\nRisultato: ' + ok + ' controlli superati, ' + ko + ' non superati.');
 process.exit(ko ? 1 : 0);

@@ -35,7 +35,7 @@ function caso(tipo, zs, opzioni = {}) {
     esclusione: { strati: [{ stratoId: 'strato-1', da: 0, a: 20, sabbiaPulita: 'sabbiaPulita' in opzioni ? opzioni.sabbiaPulita : true }] } };
   const chiave = tipo === 'SPT' ? 'N160' : 'qc1N';
   const righe = zs.map((z, i) => {
-    const r = { indice: i, z, stato: 'calcolato', valori: { [chiave]: opzioni.valore ?? 250 }, FC: null, avvisi: [] };
+    const r = { indice: i, z, stato: 'calcolato', valori: { [chiave]: opzioni.valore ?? 250, CN: 1, qc1Ncs: 200, N160cs: 30 }, tensioni: { sve: 100 }, FC: null, avvisi: [] };
     if (opzioni.FC !== undefined) r.FC = typeof opzioni.FC === 'function' ? opzioni.FC(z, i) : opzioni.FC;
     if (opzioni.Ic !== undefined) r.valori.Ic = typeof opzioni.Ic === 'function' ? opzioni.Ic(z, i) : opzioni.Ic;
     return r;
@@ -77,7 +77,7 @@ console.log('2b. Letto dell\'ultimo strato (audit §4 punto 3): una prova a z = 
   const costruisci = (strati, zs) => {
     const scenario = { metodo: 'bi2014Spt', zFalda: 0, amax: 0.25, strati,
       esclusione: { strati: strati.map(t => ({ stratoId: t.id, da: t.da, a: t.a, sabbiaPulita: true })) } };
-    const righe = zs.map((z, i) => ({ indice: i, z, stato: 'calcolato', valori: { N160: 250 }, FC: null, avvisi: [] }));
+    const righe = zs.map((z, i) => ({ indice: i, z, stato: 'calcolato', valori: { N160: 250, CN: 1, N160cs: 30 }, tensioni: { sve: 100 }, FC: null, avvisi: [] }));
     return X.valutaEsclusione(L, { tipo: 'SPT' }, scenario, { stato: 'calcolato', righe });
   };
   const st = (id, da, a) => ({ id, da, a, gamma: 18, gammaSat: 19, FC: null });
@@ -146,7 +146,7 @@ console.log('6. Con la copertura insufficiente il dato mancante non nasconde il 
   const c4 = caso('SPT', passo(1.4, 0, 19.6), { FC: 35 });
   check('criterio 4 confermato dal geologo resta indipendente: lo strato è escluso dal criterio 4', (() => {
     const sc = c4.scenario; Object.assign(sc.esclusione.strati[0], { decisione4: 'soddisfatto', motivazione4: 'Curva verificata dal geologo.', curva: [[0.001, 5], [0.01, 15], [0.075, 40], [1, 90], [10, 100]] });
-    const v = X.valutaEsclusione(L, { tipo: 'SPT' }, sc, { stato: 'calcolato', righe: passo(1.4, 0, 19.6).map((z, i) => ({ indice: i, z, stato: 'calcolato', valori: { N160: 250 }, FC: 35, avvisi: [] })) });
+    const v = X.valutaEsclusione(L, { tipo: 'SPT' }, sc, { stato: 'calcolato', righe: passo(1.4, 0, 19.6).map((z, i) => ({ indice: i, z, stato: 'calcolato', valori: { N160: 250, CN: 1, N160cs: 30 }, tensioni: { sve: 100 }, FC: 35, avvisi: [] })) });
     return [v.strati[0].c3.soddisfatto, v.strati[0].c4.stato];
   })().join(), 'false,valutato');
 }

@@ -110,6 +110,8 @@ console.log('4. Stampa');
   check('stampa: valori e dicitura', i > 0 && /^FS −1σ \d+,\d\d; FS \+1σ (\d+,\d\d|oltre il campo) \(/.test(righeSt[i][1]) && righeSt[i][1].includes(DICITURA), true);
   const st = await page.evaluate(() => document.getElementById('stampa').innerText);
   check('stampa: parametri della prova con la correzione', /punta meccanica: qt = qc/.test(st) && /Facciorusso/.test(st), true);
+  const avvCptm = await page.evaluate(() => [...document.querySelectorAll('#stampa .st-lista li')].map(li => li.textContent).filter(t => /^CPTM_/.test(t)));
+  check('stampa: avvisi CPTM senza numeri oltre 3 decimali', [avvCptm.length > 0, avvCptm.filter(t => /\d,\d{4,}/.test(t))], [true, []]);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 }
 
@@ -138,7 +140,7 @@ console.log('6. Salvataggio in formato 3 e riapertura');
   if (dl) {
     const buf = fs.readFileSync(await dl.path());
     const obj = JSON.parse(buf.toString('utf8'));
-    check('file: formato 4 (dalla v1.2) con una prova CPTM', [obj.versioneFormato, obj.prove.some(p => p.tipo === 'CPTM')], [4, true]);
+    check('file: formato 5 (dalla v1.3) con una prova CPTM', [obj.versioneFormato, obj.prove.some(p => p.tipo === 'CPTM')], [5, true]);
     await page.click('#btnEsempio'); await page.waitForTimeout(300);
     await page.setInputFiles('#fileApri', { name: 'progetto.json', mimeType: 'application/json', buffer: buf });
     await page.waitForTimeout(500);
